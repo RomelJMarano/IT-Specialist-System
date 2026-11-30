@@ -143,11 +143,10 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const EMAIL_DOMAIN = "itassethub.com";   // internal only: Supabase Auth needs an email, so username@itassethub.com is used behind the scenes
 const DASHBOARD    = "Application/dashboard.html";
 const LOGIN_PAGE   = "index.html";   // change if your login file has another name
 const SIGNUP_PAGE  = "signup.html";
-const USERS        = "users";
+const TOKEN_KEY    = "ith_token";   // login session token (saved in the browser)
 /* ========================== */
 const ICONS={
  server:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
@@ -161,7 +160,6 @@ const ICONS={
  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
  check:'<path d="M5 12l5 5 9-10"/>',
- mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
  job:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>'
 };
 const ico=n=>`<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
@@ -183,7 +181,7 @@ function busy(on,idle){const b=$("btn");b.disabled=on;b.classList.toggle("load",
 let db=null;
 const live=SUPABASE_URL&&SUPABASE_KEY;
 if(live){
- db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  $("dot").classList.add("on");$("connTxt").textContent="SUPABASE LIVE";$("sAuth").textContent="SUPABASE";
 }else{
  say("Demo mode: add your Supabase URL and anon key in the CONFIG block.","warn");
@@ -204,26 +202,16 @@ $("signForm").addEventListener("submit",async e=>{
  if(pw!==pw2){say("Passwords do not match.");$("password2").focus();return}
  busy(true,"create_account");clearMsg();
  try{
-  // 1) username must be free
-  const {data:free,error:ferr}=await db.rpc("username_available",{p_username:username});
-  if(ferr)throw ferr;
-  if(!free){say("That username is already taken.");busy(false,"create_account");return}
-
-  // 2) create the auth account; the DB trigger copies these details into public.users as 'Pending'
-  const {data,error}=await db.auth.signUp({email:`${username}@${EMAIL_DOMAIN}`,password:pw,options:{data:{fullname,username,job_title}}});
-  if(error){
-   console.error("signUp error:",error);
-   const m=error.message||"Sign up failed.";
-   say(/rate limit/i.test(m)?"Email limit reached. In Supabase, turn OFF Confirm email (Authentication > Providers > Email), then try again.":
-       /registered|exists/i.test(m)?"That username is already taken.":
-       /database error/i.test(m)?"Database error. Make sure the SQL setup ran, and the username is not already used.":m);
+  const {data,error}=await db.rpc("signup_user",{p_fullname:fullname,p_username:username,p_job_title:job_title,p_password:pw});
+  if(error)throw error;
+  if(!data.ok){
+   say({
+    taken:"That username is already taken.",
+    invalid_username:"Username must be 3–30 characters: letters, numbers, dot, underscore or hyphen.",
+    weak_password:"Password must be at least 8 characters."
+   }[data.error]||"Please check your details and try again.");
    busy(false,"create_account");return;
   }
-  // Supabase hides duplicate emails when email confirmation is on: identities comes back empty
-  if(data.user&&data.user.identities&&data.user.identities.length===0){
-   say("That username is already taken.");busy(false,"create_account");return;
-  }
-  if(data.session)await db.auth.signOut();
   $("signForm").reset();
   say("Account created. An admin must activate it before you can sign in.","ok");
   $("btnTxt").textContent="create_account";$("btn").classList.remove("load");$("btn").disabled=true;
