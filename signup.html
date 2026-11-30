@@ -109,11 +109,6 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
         <input id="username" type="text" placeholder="letters, numbers . _ -" autocomplete="username" autocapitalize="none" spellcheck="false">
       </div>
 
-      <label for="email">Email</label>
-      <div class="field"><span class="ico" data-i="mail"></span>
-        <input id="email" type="email" placeholder="name@company.com" autocomplete="email" autocapitalize="none" spellcheck="false">
-      </div>
-
       <label for="job">Job title</label>
       <div class="field"><span class="ico" data-i="job"></span>
         <input id="job" type="text" placeholder="e.g. IT Support Specialist" autocomplete="organization-title">
@@ -148,6 +143,7 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
+const EMAIL_DOMAIN = "itassethub.com";   // internal only: Supabase Auth needs an email, so username@itassethub.com is used behind the scenes
 const DASHBOARD    = "Application/dashboard.html";
 const LOGIN_PAGE   = "index.html";   // change if your login file has another name
 const SIGNUP_PAGE  = "signup.html";
@@ -199,12 +195,10 @@ $("signForm").addEventListener("submit",async e=>{
  if(!db)return;
  const fullname=$("fullname").value.trim().replace(/\s+/g," ");
  const username=$("username").value.trim().toLowerCase();
- const email=$("email").value.trim().toLowerCase();
  const job_title=$("job").value.trim().replace(/\s+/g," ");
  const pw=$("password").value,pw2=$("password2").value;
  if(fullname.length<2){say("Enter your full name.");return}
  if(!/^[a-z0-9._-]{3,30}$/.test(username)){say("Username must be 3–30 characters: letters, numbers, dot, underscore or hyphen.");return}
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){say("Enter a valid email address.");return}
  if(job_title.length<2){say("Enter your job title.");return}
  if(pw.length<8){say("Password must be at least 8 characters.");return}
  if(pw!==pw2){say("Passwords do not match.");$("password2").focus();return}
@@ -216,18 +210,18 @@ $("signForm").addEventListener("submit",async e=>{
   if(!free){say("That username is already taken.");busy(false,"create_account");return}
 
   // 2) create the auth account; the DB trigger copies these details into public.users as 'Pending'
-  const {data,error}=await db.auth.signUp({email,password:pw,options:{data:{fullname,username,job_title}}});
+  const {data,error}=await db.auth.signUp({email:`${username}@${EMAIL_DOMAIN}`,password:pw,options:{data:{fullname,username,job_title}}});
   if(error){
    console.error("signUp error:",error);
    const m=error.message||"Sign up failed.";
    say(/rate limit/i.test(m)?"Email limit reached. In Supabase, turn OFF Confirm email (Authentication > Providers > Email), then try again.":
-       /registered|exists/i.test(m)?"That email is already registered.":
-       /database error/i.test(m)?"Database error. Make sure the SQL setup ran, and the username and email are not already used.":m);
+       /registered|exists/i.test(m)?"That username is already taken.":
+       /database error/i.test(m)?"Database error. Make sure the SQL setup ran, and the username is not already used.":m);
    busy(false,"create_account");return;
   }
   // Supabase hides duplicate emails when email confirmation is on: identities comes back empty
   if(data.user&&data.user.identities&&data.user.identities.length===0){
-   say("That email is already registered.");busy(false,"create_account");return;
+   say("That username is already taken.");busy(false,"create_account");return;
   }
   if(data.session)await db.auth.signOut();
   $("signForm").reset();
