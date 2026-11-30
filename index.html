@@ -114,8 +114,8 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 
       <button class="btn" id="btn" type="submit"><span class="spin"></span><span class="ic" data-i="go"></span><span id="btnTxt">sign_in</span></button>
 
-      <!-- <div class="sep">NEW HERE?</div>
-      <a class="btn ghost" href="signup.html"><span data-i="plus"></span>create_account</a> -->
+      <div class="sep">NEW HERE?</div>
+      <a class="btn ghost" href="signup.html"><span data-i="plus"></span>create_account</a>
 
       <div class="meta"><span class="dot" id="dot"></span><span id="connTxt">DEMO MODE</span></div>
     </form>
@@ -127,11 +127,10 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const EMAIL_DOMAIN = "itassethub.com";
 const DASHBOARD    = "Application/dashboard.html";
 const LOGIN_PAGE   = "index.html";   // change if your login file has another name
 const SIGNUP_PAGE  = "signup.html";
-const PROFILES     = "profiles";
+const USERS        = "users";
 /* ========================== */
 const ICONS={
  server:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
@@ -144,7 +143,9 @@ const ICONS={
  plus:'<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.5-6 8-6M18 14v6M15 17h6"/>',
  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
- check:'<path d="M5 12l5 5 9-10"/>'
+ check:'<path d="M5 12l5 5 9-10"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+ job:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>'
 };
 const ico=n=>`<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
 const $=id=>document.getElementById(id);
@@ -180,21 +181,30 @@ $("loginForm").addEventListener("submit",async e=>{
  const username=$("username").value.trim().toLowerCase();
  const password=$("password").value;
  if(!username||!password){say("Enter your username and password.");return}
- if(!/^[a-z0-9._-]+$/.test(username)){say("Invalid username or password.");return}
  busy(true,"sign_in");clearMsg();
+ const fail=m=>{say(m);$("password").value="";$("password").focus();busy(false,"sign_in")};
  try{
-  const {data,error}=await db.auth.signInWithPassword({email:`${username}@${EMAIL_DOMAIN}`,password});
+  // 1) username -> email (Supabase Auth signs in with email)
+  const {data:email,error:lerr}=await db.rpc("get_login_email",{p_username:username});
+  if(lerr)throw lerr;
+  if(!email)return fail("Invalid username or password.");
+
+  // 2) verify password
+  const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error){
-   say(error.status===429?"Too many attempts. Please wait a moment and try again.":"Invalid username or password.");
-   $("password").value="";$("password").focus();busy(false,"sign_in");return;
+   if(error.status===429)return fail("Too many attempts. Please wait a moment and try again.");
+   if(/confirm/i.test(error.message))return fail("Please confirm your email first. Check your inbox.");
+   return fail("Invalid username or password.");
   }
-  const {data:prof,error:perr}=await db.from(PROFILES).select("fullname,status").eq("id",data.user.id).single();
-  if(perr||!prof||prof.status!=="Active"){
+
+  // 3) only Active users may enter
+  const {data:u,error:uerr}=await db.from(USERS).select("fullname,status").eq("id",data.user.id).single();
+  if(uerr||!u||u.status!=="Active"){
    await db.auth.signOut();
-   say(prof&&prof.status==="Pending"?"Your account is waiting for admin approval.":"This account is inactive or not set up. Contact the IT admin.");
+   say(u&&u.status==="Pending"?"Your account is waiting for admin approval.":"This account is inactive or not set up. Contact the IT admin.");
    busy(false,"sign_in");return;
   }
-  say(`Access granted. Welcome, ${prof.fullname}.`,"ok");
+  say(`Access granted. Welcome, ${u.fullname}.`,"ok");
   $("btnTxt").textContent="redirecting…";
   setTimeout(()=>location.replace(DASHBOARD),700);
  }catch(err){say("Connection error. Check your network and try again.");busy(false,"sign_in")}
