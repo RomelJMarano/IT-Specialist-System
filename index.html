@@ -64,7 +64,8 @@ aside{width:244px;background:var(--side);border-right:1px solid var(--line);padd
 .strip{display:flex;gap:22px;flex-wrap:wrap;padding:8px 28px;border-bottom:1px solid var(--line);background:rgba(10,17,30,.7);font:500 .68rem var(--mono);letter-spacing:.08em;color:var(--mute)}
 .strip b{color:var(--accent2);font-weight:600}.strip .w{color:var(--repair)}
 .strip span:last-child{margin-left:auto}
-main{padding:24px 28px 40px;max-width:1300px;width:100%}
+/* UPDATED: removed the 1300px cap so the content fills the full area next to the sidebar */
+main{padding:24px 28px 40px;width:100%}
 .view{display:none;animation:fade .3s}.view.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
@@ -94,8 +95,11 @@ main{padding:24px 28px 40px;max-width:1300px;width:100%}
 .kpi .meter{height:3px;background:#12203a;border-radius:3px;margin-top:12px;overflow:hidden}
 .kpi .meter i{display:block;height:100%;background:var(--c);box-shadow:0 0 10px var(--c);transition:width .7s}
 .two{grid-template-columns:minmax(300px,5fr) minmax(320px,7fr);margin-bottom:16px}
+/* UPDATED: cards in the two-column rows are flex columns so the donut centers vertically in the taller card */
+.two>.card{display:flex;flex-direction:column}
 
-.donut-wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center}
+/* UPDATED: donut-wrap grows to fill the card and centers its content */
+.donut-wrap{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center;flex:1;min-height:260px}
 .donut{position:relative;width:184px;height:184px}
 .donut svg{transform:rotate(-90deg);width:100%;height:100%;filter:drop-shadow(0 0 8px rgba(34,211,238,.25))}
 .donut circle{fill:none;stroke-width:14;transition:opacity .2s;cursor:pointer}
