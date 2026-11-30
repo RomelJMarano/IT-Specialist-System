@@ -257,7 +257,8 @@ tfoot td{font-weight:700;background:rgba(34,211,238,.05);border-bottom:0;border-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const TABLE = "assets";
+const TOKEN_KEY  = "ith_token";        // login session token saved by the login page
+const LOGIN_PAGE = "../index.html";    // where to send visitors who are not signed in
 const LOW_SPARE = 2;       // warn when spare units <= this number
 /* ========================== */
 
@@ -306,20 +307,30 @@ const demo=[
  {id:10,asset_tag:"FCX-MON-0203",asset_type:"Monitor",serial_number:"DL-55903",date_added:"2026-11-12",status:"In Use",assigned_to:"Bay 12-04",location:"Production Floor"}
 ];
 
-/* ----- Data ----- */
+/* ----- Data (all calls go through token-checked database functions) ----- */
+const token=()=>localStorage.getItem(TOKEN_KEY)||"";
+function kick(){localStorage.removeItem(TOKEN_KEY);location.replace(LOGIN_PAGE)}
+
 async function load(){
- if(db){const {data,error}=await db.from(TABLE).select("*").order("date_added",{ascending:false}).order("id",{ascending:false});
-  if(error){toastr.error(error.message,"Load failed");return}assets=data}
+ if(db){const {data,error}=await db.rpc("assets_list",{p_token:token()});
+  if(error){toastr.error(error.message,"Load failed");return}
+  if(!data.ok)return kick();
+  assets=data.data}
  render();
 }
 async function save(rec,id){
- if(db){const {error}=await (id?db.from(TABLE).update(rec).eq("id",id):db.from(TABLE).insert(rec));
-  if(error){toastr.error(error.message,"Save failed");return false}}
+ if(db){const {data,error}=await db.rpc("asset_save",{p_token:token(),p_id:id||null,p:rec});
+  if(error){toastr.error(error.message,"Save failed");return false}
+  if(!data.ok){
+   if(data.error==="unauthorized")return kick();
+   toastr.error(data.error==="duplicate"?"Asset tag already exists":"Please check the asset details","Save failed");return false}}
  else{if(id)Object.assign(assets.find(a=>a.id===id),rec);else assets.unshift({id:Date.now(),...rec})}
  toastr.success(id?"Asset updated":"Asset added");await load();return true;
 }
 async function remove(id){
- if(db){const {error}=await db.from(TABLE).delete().eq("id",id);if(error){toastr.error(error.message);return}}
+ if(db){const {data,error}=await db.rpc("asset_delete",{p_token:token(),p_id:id});
+  if(error){toastr.error(error.message);return}
+  if(!data.ok)return kick()}
  else assets=assets.filter(a=>a.id!==id);
  toastr.success("Asset deleted");await load();
 }
@@ -420,7 +431,7 @@ $(function(){
  const tick=()=>$("#clock").text(new Date().toLocaleString("en-PH",{weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}));
  tick();setInterval(tick,30000);
 
- if(SUPABASE_URL&&SUPABASE_KEY){db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);$("#dot").addClass("on");$("#connTxt").text("SUPABASE LIVE");$("#sDb").text("SUPABASE:LIVE");$("#connSub").text("Live data from your database.")}
+ if(SUPABASE_URL&&SUPABASE_KEY){db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});$("#dot").addClass("on");$("#connTxt").text("SUPABASE LIVE");$("#sDb").text("SUPABASE:LIVE");$("#connSub").text("Live data from your database.")}
  else{assets=[...demo];toastr.info("Demo mode – add Supabase keys in the CONFIG block")}
 
  $(".nav[data-v]").on("click",function(){go($(this).data("v"),"","")});
@@ -444,12 +455,16 @@ $(function(){
   const cols=["asset_tag","asset_type","serial_number","date_added","status","assigned_to","location","remarks"];
   const csv=[cols.join(",")].concat(filtered().map(a=>cols.map(c=>`"${String(a[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
   const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download=`assets-${today()}.csv`;l.click();toastr.success("CSV exported")});
- /* ----- Auth guard: send visitors without a session back to the login page ----- */
+
+ /* ----- Auth guard: no valid login token -> back to the login page ----- */
  if(db){
-  db.auth.getSession().then(({data})=>{if(!data.session)location.replace("../index.html")});
-  db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.replace("../index.html")});
+  if(!token())kick();
+  else db.rpc("check_session",{p_token:token()}).then(({data})=>{
+   if(!data||!data.ok)kick();
+   else $("#connSub").text(`Signed in as ${data.fullname} · ${data.job_title}`);
+  });
  }
- $("#btnLogout").on("click",async()=>{if(db)await db.auth.signOut();location.replace("../index.html")});
+ $("#btnLogout").on("click",async()=>{if(db)await db.rpc("logout_user",{p_token:token()});kick()});
  load();
 });
 </script>
