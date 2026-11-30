@@ -218,8 +218,11 @@ $("signForm").addEventListener("submit",async e=>{
   // 2) create the auth account; the DB trigger copies these details into public.users as 'Pending'
   const {data,error}=await db.auth.signUp({email,password:pw,options:{data:{fullname,username,job_title}}});
   if(error){
-   say(error.status===429?"Too many attempts. Please wait a moment and try again.":
-       /registered|exists/i.test(error.message)?"That email is already registered.":error.message);
+   console.error("signUp error:",error);
+   const m=error.message||"Sign up failed.";
+   say(/rate limit/i.test(m)?"Email limit reached. In Supabase, turn OFF Confirm email (Authentication > Providers > Email), then try again.":
+       /registered|exists/i.test(m)?"That email is already registered.":
+       /database error/i.test(m)?"Database error. Make sure the SQL setup ran, and the username and email are not already used.":m);
    busy(false,"create_account");return;
   }
   // Supabase hides duplicate emails when email confirmation is on: identities comes back empty
@@ -230,7 +233,7 @@ $("signForm").addEventListener("submit",async e=>{
   $("signForm").reset();
   say("Account created. An admin must activate it before you can sign in.","ok");
   $("btnTxt").textContent="create_account";$("btn").classList.remove("load");$("btn").disabled=true;
- }catch(err){say("Connection error. Check your network and try again.");busy(false,"create_account")}
+ }catch(err){console.error(err);say("Connection error. Check your network and try again.");busy(false,"create_account")}
 });
 </script>
 </body>
