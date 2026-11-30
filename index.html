@@ -115,7 +115,7 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
       <button class="btn" id="btn" type="submit"><span class="spin"></span><span class="ic" data-i="go"></span><span id="btnTxt">sign_in</span></button>
 
       <div class="sep">NEW HERE?</div>
-      <!-- <a class="btn ghost" href="signup.html"><span data-i="plus"></span>create_account</a> -->
+      <a class="btn ghost" href="signup.html"><span data-i="plus"></span>create_account</a>
 
       <div class="meta"><span class="dot" id="dot"></span><span id="connTxt">DEMO MODE</span></div>
     </form>
@@ -127,6 +127,7 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
+const EMAIL_DOMAIN = "itassethub.com";   // internal only: Supabase Auth needs an email, so username@itassethub.com is used behind the scenes
 const DASHBOARD    = "Application/dashboard.html";
 const LOGIN_PAGE   = "index.html";   // change if your login file has another name
 const SIGNUP_PAGE  = "signup.html";
@@ -184,21 +185,15 @@ $("loginForm").addEventListener("submit",async e=>{
  busy(true,"sign_in");clearMsg();
  const fail=m=>{say(m);$("password").value="";$("password").focus();busy(false,"sign_in")};
  try{
-  // 1) username -> email (Supabase Auth signs in with email)
-  const {data:email,error:lerr}=await db.rpc("get_login_email",{p_username:username});
-  if(lerr)throw lerr;
-  if(!email)return fail("Invalid username or password.");
-
-  // 2) verify password
-  const {data,error}=await db.auth.signInWithPassword({email,password});
+  // Supabase Auth needs an email, so the username maps to a hidden internal one
+  const {data,error}=await db.auth.signInWithPassword({email:`${username}@${EMAIL_DOMAIN}`,password});
   if(error){
    console.error("signIn error:",error);
    if(error.status===429||/rate limit/i.test(error.message))return fail("Too many attempts. Please wait a minute and try again.");
-   if(/confirm/i.test(error.message))return fail("Please confirm your email first. Check your inbox.");
    return fail("Invalid username or password.");
   }
 
-  // 3) only Active users may enter
+  // only Active users may enter
   const {data:u,error:uerr}=await db.from(USERS).select("fullname,status").eq("id",data.user.id).single();
   if(uerr||!u||u.status!=="Active"){
    await db.auth.signOut();
