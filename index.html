@@ -192,7 +192,8 @@ $("loginForm").addEventListener("submit",async e=>{
   // 2) verify password
   const {data,error}=await db.auth.signInWithPassword({email,password});
   if(error){
-   if(error.status===429)return fail("Too many attempts. Please wait a moment and try again.");
+   console.error("signIn error:",error);
+   if(error.status===429||/rate limit/i.test(error.message))return fail("Too many attempts. Please wait a minute and try again.");
    if(/confirm/i.test(error.message))return fail("Please confirm your email first. Check your inbox.");
    return fail("Invalid username or password.");
   }
@@ -207,7 +208,7 @@ $("loginForm").addEventListener("submit",async e=>{
   say(`Access granted. Welcome, ${u.fullname}.`,"ok");
   $("btnTxt").textContent="redirecting…";
   setTimeout(()=>location.replace(DASHBOARD),700);
- }catch(err){say("Connection error. Check your network and try again.");busy(false,"sign_in")}
+ }catch(err){console.error(err);say("Connection error. Check your network and try again.");busy(false,"sign_in")}
 });
 </script>
 </body>
