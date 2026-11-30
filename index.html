@@ -127,11 +127,10 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 /* ========= CONFIG ========= */
 const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
 const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const EMAIL_DOMAIN = "itassethub.com";   // internal only: Supabase Auth needs an email, so username@itassethub.com is used behind the scenes
 const DASHBOARD    = "Application/dashboard.html";
 const LOGIN_PAGE   = "index.html";   // change if your login file has another name
 const SIGNUP_PAGE  = "signup.html";
-const USERS        = "users";
+const TOKEN_KEY    = "ith_token";   // login session token (saved in the browser)
 /* ========================== */
 const ICONS={
  server:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
@@ -145,7 +144,6 @@ const ICONS={
  back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
  alert:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
  check:'<path d="M5 12l5 5 9-10"/>',
- mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
  job:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>'
 };
 const ico=n=>`<svg class="i" viewBox="0 0 24 24">${ICONS[n]}</svg>`;
@@ -167,14 +165,20 @@ function busy(on,idle){const b=$("btn");b.disabled=on;b.classList.toggle("load",
 let db=null;
 const live=SUPABASE_URL&&SUPABASE_KEY;
 if(live){
- db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  $("dot").classList.add("on");$("connTxt").textContent="SUPABASE LIVE";$("sAuth").textContent="SUPABASE";
 }else{
  say("Demo mode: add your Supabase URL and anon key in the CONFIG block.","warn");
  $("btn").disabled=true;
 }
 document.querySelectorAll("input").forEach(i=>i.addEventListener("input",clearMsg));
-if(db) db.auth.getSession().then(({data})=>{if(data.session)location.replace(DASHBOARD)});
+// already signed in? go straight to the dashboard
+if(db){
+ const t=localStorage.getItem(TOKEN_KEY);
+ if(t)db.rpc("check_session",{p_token:t}).then(({data})=>{
+  if(data&&data.ok)location.replace(DASHBOARD);else localStorage.removeItem(TOKEN_KEY);
+ });
+}
 
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();
@@ -185,22 +189,18 @@ $("loginForm").addEventListener("submit",async e=>{
  busy(true,"sign_in");clearMsg();
  const fail=m=>{say(m);$("password").value="";$("password").focus();busy(false,"sign_in")};
  try{
-  // Supabase Auth needs an email, so the username maps to a hidden internal one
-  const {data,error}=await db.auth.signInWithPassword({email:`${username}@${EMAIL_DOMAIN}`,password});
-  if(error){
-   console.error("signIn error:",error);
-   if(error.status===429||/rate limit/i.test(error.message))return fail("Too many attempts. Please wait a minute and try again.");
-   return fail("Invalid username or password.");
+  const {data,error}=await db.rpc("login_user",{p_username:username,p_password:password});
+  if(error)throw error;
+  if(!data.ok){
+   const msg={
+    locked:"Too many failed attempts. Try again in 5 minutes.",
+    pending:"Your account is waiting for admin approval.",
+    inactive:"This account is inactive. Contact the IT admin."
+   }[data.error]||"Invalid username or password.";
+   return fail(msg);
   }
-
-  // only Active users may enter
-  const {data:u,error:uerr}=await db.from(USERS).select("fullname,status").eq("id",data.user.id).single();
-  if(uerr||!u||u.status!=="Active"){
-   await db.auth.signOut();
-   say(u&&u.status==="Pending"?"Your account is waiting for admin approval.":"This account is inactive or not set up. Contact the IT admin.");
-   busy(false,"sign_in");return;
-  }
-  say(`Access granted. Welcome, ${u.fullname}.`,"ok");
+  localStorage.setItem(TOKEN_KEY,data.token);
+  say(`Access granted. Welcome, ${data.fullname}.`,"ok");
   $("btnTxt").textContent="redirecting…";
   setTimeout(()=>location.replace(DASHBOARD),700);
  }catch(err){console.error(err);say("Connection error. Check your network and try again.");busy(false,"sign_in")}
