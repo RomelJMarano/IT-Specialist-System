@@ -128,11 +128,10 @@ label{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ========= CONFIG ========= */
-const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
-const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const EMAIL_DOMAIN = "itassethub.com";            // usernames are stored as  username@itassethub.com  in Supabase Auth
+const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";
+const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // publishable (anon) key - safe to be public, it can only call the login/asset functions
 const DASHBOARD    = "Application/dashboard.html"; // where to go after a successful login
-const PROFILES     = "profiles";
+const TOKEN_KEY    = "ith_token";                 // login session token, saved in the browser after sign-in
 
 // after login, return to the page the user came from (e.g. a scanned QR link); only same-site /Application/ paths allowed
 function target(){const n=new URLSearchParams(location.search).get("next");return(n&&n.startsWith("/Application/")&&!n.includes("\\")&&!n.startsWith("//"))?n:DASHBOARD}
@@ -178,10 +177,13 @@ function busy(on){const b=$("btn");b.disabled=on;b.classList.toggle("load",on);$
 /* Supabase */
 let db=null;
 if(SUPABASE_URL&&SUPABASE_KEY){
- db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+ db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  $("dot").classList.add("on");$("connTxt").textContent="SUPABASE LIVE";$("sAuth").textContent="SUPABASE";
  // already signed in? go straight to the dashboard
- db.auth.getSession().then(({data})=>{if(data.session)location.replace(target())});
+ const t=localStorage.getItem(TOKEN_KEY);
+ if(t)db.rpc("check_session",{p_token:t}).then(({data})=>{
+  if(data&&data.ok)location.replace(target());else localStorage.removeItem(TOKEN_KEY);
+ });
 }else{
  say("Demo mode: add your Supabase URL and anon key in the CONFIG block to enable sign in.","warn");
  $("btn").disabled=true;
@@ -195,35 +197,29 @@ $("loginForm").addEventListener("submit",async e=>{
  const username=$("username").value.trim().toLowerCase();
  const password=$("password").value;
  if(!username||!password){say("Enter your username and password.");return}
- // usernames map to an email-style login behind the scenes
- if(!/^[a-z0-9._-]+$/.test(username)){say("Invalid username or password.");return}
 
  busy(true);clearMsg();
+ const fail=m=>{say(m);$("password").value="";$("password").focus();busy(false)};
  try{
-  const {data,error}=await db.auth.signInWithPassword({email:`${username}@${EMAIL_DOMAIN}`,password});
+  const {data,error}=await db.rpc("login_user",{p_username:username,p_password:password});
   if(error){
- console.error("Sign-in error:",error.status,error.code,error.message);
- let m="Invalid username or password.";
- if(error.code==="email_not_confirmed"||/not confirmed/i.test(error.message)) m="Account not confirmed. Ask the IT admin to confirm it in Supabase Auth.";
- else if(error.status===429) m="Too many attempts. Please wait a moment and try again.";
- else if(error.status!==400) m="Sign-in error: "+error.message;
- say(m);
- $("password").value="";$("password").focus();busy(false);return;
-}
-
-  // only active accounts may enter
-  const {data:prof,error:perr}=await db.from(PROFILES).select("fullname,status").eq("id",data.user.id).single();
-  if(perr||!prof||prof.status!=="Active"){
-   await db.auth.signOut();
-   say("This account is inactive or not set up. Contact the IT admin.");
-   busy(false);return;
+   console.error("Login error:",error);
+   return fail(error.code==="PGRST202"?"Login service not set up yet. Run setup.sql in Supabase first.":"Connection error. Please try again.");
   }
-
-  say(`Access granted. Welcome, ${prof.fullname}.`,"ok");
+  if(!data||!data.ok){
+   const msg={
+    locked:"Too many failed attempts. Try again in 5 minutes.",
+    pending:"Your account is waiting for admin approval.",
+    inactive:"This account is inactive. Contact the IT admin."
+   }[data&&data.error]||"Invalid username or password.";
+   return fail(msg);
+  }
+  localStorage.setItem(TOKEN_KEY,data.token);
+  say(`Access granted. Welcome, ${data.fullname}.`,"ok");
   $("btnTxt").textContent="redirecting…";
   setTimeout(()=>location.replace(target()),700);
  }catch(err){
-  say("Connection error. Check your network and try again.");busy(false);
+  console.error(err);say("Connection error. Check your network and try again.");busy(false);
  }
 });
 </script>
