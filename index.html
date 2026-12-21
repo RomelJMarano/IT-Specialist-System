@@ -202,9 +202,14 @@ $("loginForm").addEventListener("submit",async e=>{
  try{
   const {data,error}=await db.auth.signInWithPassword({email:`${username}@${EMAIL_DOMAIN}`,password});
   if(error){
-   say(error.status===429?"Too many attempts. Please wait a moment and try again.":"Invalid username or password.");
-   $("password").value="";$("password").focus();busy(false);return;
-  }
+ console.error("Sign-in error:",error.status,error.code,error.message);
+ let m="Invalid username or password.";
+ if(error.code==="email_not_confirmed"||/not confirmed/i.test(error.message)) m="Account not confirmed. Ask the IT admin to confirm it in Supabase Auth.";
+ else if(error.status===429) m="Too many attempts. Please wait a moment and try again.";
+ else if(error.status!==400) m="Sign-in error: "+error.message;
+ say(m);
+ $("password").value="";$("password").focus();busy(false);return;
+}
 
   // only active accounts may enter
   const {data:prof,error:perr}=await db.from(PROFILES).select("fullname,status").eq("id",data.user.id).single();
