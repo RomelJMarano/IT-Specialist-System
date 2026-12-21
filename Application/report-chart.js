@@ -5,10 +5,33 @@
   screen.style.cssText="display:block;width:100%;height:auto;margin-bottom:12px";
   screen.setAttribute("role","img");
   screen.setAttribute("aria-label","Assets per type by status. The same numbers are in the table below.");
-  const btn=document.createElement("button");
-  btn.className="btn"; btn.style.marginBottom="12px";
-  btn.innerHTML=ico("download")+"download_graph.png";
-  table.before(screen,btn);
+  const bar=document.createElement("div");
+  bar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px";
+  bar.innerHTML=[["xlsx","excel"],["csv","csv"],["png","graph_image"]].map(([k,l])=>`<button type="button" class="btn" data-dl="${k}">${ico("download")}${l}</button>`).join("");
+  table.before(screen,bar);
+
+  const summary=()=>[["Asset Type",...STATUSES,"Total"],
+    ...TYPES.map(t=>[t,...STATUSES.map(x=>cnt(t,x)),cnt(t,"")]),
+    ["Total",...STATUSES.map(x=>cnt("",x)),assets.length]];
+  function save(href,name){const l=document.createElement("a");l.href=href;l.download=name;l.click()}
+  function loadXlsx(){
+    if(window.XLSX) return Promise.resolve();
+    return new Promise((ok,fail)=>{const el=document.createElement("script");
+      el.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      el.onload=ok; el.onerror=()=>{el.remove();fail()}; document.head.appendChild(el)});
+  }
+  async function excel(){
+    try{await loadXlsx()}catch(e){toastr.error("Could not load the Excel library");return}
+    const wb=XLSX.utils.book_new();
+    const sum=XLSX.utils.aoa_to_sheet(summary());
+    sum["!cols"]=Array(STATUSES.length+2).fill({wch:15});
+    XLSX.utils.book_append_sheet(wb,sum,"Summary");
+    const cols=["asset_tag","asset_type","serial_number","date_added","status","assigned_to","location","remarks"];
+    const list=XLSX.utils.aoa_to_sheet([cols,...assets.map(a=>cols.map(c=>a[c]??""))]);
+    list["!cols"]=cols.map(()=>({wch:18}));
+    XLSX.utils.book_append_sheet(wb,list,"Assets");
+    XLSX.writeFile(wb,`asset-report-${today()}.xlsx`);
+  }
 
   function draw(cv,bg,ink,grid){
     const W=900,H=480; cv.width=W; cv.height=H;
@@ -40,11 +63,16 @@
     });
   }
 
-  btn.addEventListener("click",()=>{
+  bar.addEventListener("click",e=>{
+    const el=e.target.closest("[data-dl]"); if(!el) return;
+    if(el.dataset.dl==="xlsx") return excel();
+    if(el.dataset.dl==="csv"){
+      const csv=summary().map(r=>r.join(",")).join("\n");
+      return save(URL.createObjectURL(new Blob([csv],{type:"text/csv"})),`asset-report-${today()}.csv`);
+    }
     const cv=document.createElement("canvas");
     draw(cv,"#ffffff","#111827","#e5e7eb");   // light version for documents and printing
-    const l=document.createElement("a");
-    l.href=cv.toDataURL("image/png"); l.download=`asset-report-${today()}.png`; l.click();
+    save(cv.toDataURL("image/png"),`asset-report-${today()}.png`);
   });
 
   const previous=render;
