@@ -238,6 +238,7 @@ tfoot td{font-weight:700;background:rgba(34,211,238,.05);border-bottom:0;border-
         <select id="fStatus"><option value="">All Status</option></select>
         <button class="btn" id="btnClear"><span data-i="x"></span>reset</button>
         <span class="sp"></span>
+        <button class="btn" id="btnLabels"><span data-i="qr"></span>print_labels</button>
         <button class="btn" id="btnCsv"><span data-i="download"></span>export.csv</button>
         <button class="btn" id="btnPrint"><span data-i="print"></span>print_report</button>
       </div>
@@ -253,12 +254,12 @@ tfoot td{font-weight:700;background:rgba(34,211,238,.05);border-bottom:0;border-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/2.1.4/toastr.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 /* ========= CONFIG ========= */
-const SUPABASE_URL = "https://faxsybldxzpjndhqdpcu.supabase.co";   // https://xxxx.supabase.co
-const SUPABASE_KEY = "sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";   // anon public key
-const TOKEN_KEY  = "ith_token";        // login session token saved by the login page
-const LOGIN_PAGE = "../index.html";    // where to send visitors who are not signed in
+const SUPABASE_URL = "";   // https://xxxx.supabase.co
+const SUPABASE_KEY = "";   // anon public key
+const TABLE = "assets";
 const LOW_SPARE = 2;       // warn when spare units <= this number
 /* ========================== */
 
@@ -266,6 +267,7 @@ const TYPES=["System","Headset","Monitor"];
 const STATUSES=["Spare","In Use","Under Repair","Defective","Retired"];
 const COLORS={"Spare":"#2bff9d","In Use":"#38bdf8","Under Repair":"#ffc43d","Defective":"#ff4d6d","Retired":"#7a89a6"};
 const P={
+ qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/>',
  logout:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
  server:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/>',
  grid:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -307,30 +309,24 @@ const demo=[
  {id:10,asset_tag:"FCX-MON-0203",asset_type:"Monitor",serial_number:"DL-55903",date_added:"2026-11-12",status:"In Use",assigned_to:"Bay 12-04",location:"Production Floor"}
 ];
 
-/* ----- Data (all calls go through token-checked database functions) ----- */
-const token=()=>localStorage.getItem(TOKEN_KEY)||"";
-function kick(){localStorage.removeItem(TOKEN_KEY);location.replace(LOGIN_PAGE)}
-
+/* ----- Data ----- */
 async function load(){
- if(db){const {data,error}=await db.rpc("assets_list",{p_token:token()});
-  if(error){toastr.error(error.message,"Load failed");return}
-  if(!data.ok)return kick();
-  assets=data.data}
+ if(db){const {data,error}=await db.from(TABLE).select("*").order("date_added",{ascending:false}).order("id",{ascending:false});
+  if(error){toastr.error(error.message,"Load failed");return}assets=data}
  render();
 }
 async function save(rec,id){
- if(db){const {data,error}=await db.rpc("asset_save",{p_token:token(),p_id:id||null,p:rec});
-  if(error){toastr.error(error.message,"Save failed");return false}
-  if(!data.ok){
-   if(data.error==="unauthorized")return kick();
-   toastr.error(data.error==="duplicate"?"Asset tag already exists":"Please check the asset details","Save failed");return false}}
- else{if(id)Object.assign(assets.find(a=>a.id===id),rec);else assets.unshift({id:Date.now(),...rec})}
- toastr.success(id?"Asset updated":"Asset added");await load();return true;
+ let saved=null;
+ if(db){const q=id?db.from(TABLE).update(rec).eq("id",id):db.from(TABLE).insert(rec);
+  const {data,error}=await q.select().single();
+  if(error){toastr.error(error.message,"Save failed");return false}saved=data}
+ else{if(id){Object.assign(assets.find(a=>a.id===id),rec)}else{saved={id:Date.now(),...rec};assets.unshift(saved)}}
+ toastr.success(id?"Asset updated":"Asset added");await load();
+ if(!id&&saved)showQR(saved,true); // new asset -> show its QR right away
+ return true;
 }
 async function remove(id){
- if(db){const {data,error}=await db.rpc("asset_delete",{p_token:token(),p_id:id});
-  if(error){toastr.error(error.message);return}
-  if(!data.ok)return kick()}
+ if(db){const {error}=await db.from(TABLE).delete().eq("id",id);if(error){toastr.error(error.message);return}}
  else assets=assets.filter(a=>a.id!==id);
  toastr.success("Asset deleted");await load();
 }
@@ -397,9 +393,53 @@ function render(){
   <td class="mono">${esc(a.serial_number)}</td><td class="mono">${esc(a.date_added)}</td>
   <td><span class="badge" style="--c:${COLORS[a.status]}">${esc(a.status)}</span></td>
   <td>${esc(a.assigned_to)||'<span style="color:#33466a">—</span>'}</td><td>${esc(a.location)||'<span style="color:#33466a">—</span>'}</td>
-  <td class="act"><button class="edit" data-id="${a.id}" title="Edit">${ico("edit")}</button><button class="del" data-id="${a.id}" title="Delete">${ico("trash")}</button></td></tr>`).join("")
+  <td class="act"><button class="qr" data-id="${a.id}" title="QR code">${ico("qr")}</button><button class="edit" data-id="${a.id}" title="Edit">${ico("edit")}</button><button class="del" data-id="${a.id}" title="Delete">${ico("trash")}</button></td></tr>`).join("")
   :`<tr><td colspan="8" class="empty">${ico("search")} No assets match your filters</td></tr>`);
  $("#count").text(`Showing ${f.length} of ${assets.length} assets`);
+}
+
+/* ----- QR codes ----- */
+// The QR holds a link back to this dashboard:  .../Application/dashboard.html?tag=FCX-HS-0101
+// Generate/print labels from your deployed (Vercel) URL, not localhost, or the QR will point to localhost.
+const assetUrl=a=>location.origin+location.pathname+"?tag="+encodeURIComponent(a.asset_tag);
+function qrMatrix(text){const q=qrcode(0,"M");q.addData(text);q.make();return q}
+function qrSvg(text,m=4){
+ const q=qrMatrix(text),n=q.getModuleCount(),z=n+m*2;let d="";
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${z} ${z}" shape-rendering="crispEdges" style="display:block;width:100%;height:auto"><rect width="${z}" height="${z}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+function downloadQR(a){
+ const q=qrMatrix(assetUrl(a)),n=q.getModuleCount(),m=4,k=10,W=(n+m*2)*k,H=W+44;
+ const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#000";
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))g.fillRect((c+m)*k,(r+m)*k,k,k);
+ g.font="bold 24px monospace";g.textAlign="center";g.fillText(a.asset_tag,W/2,W+16);
+ const l=document.createElement("a");l.href=cv.toDataURL("image/png");l.download=a.asset_tag+".png";l.click();
+}
+function printLabels(list){
+ if(!list.length){toastr.warning("No assets to print");return}
+ const w=window.open("","_blank");if(!w){toastr.error("Allow pop-ups to print labels");return}
+ const items=list.map(a=>`<div class="l">${qrSvg(assetUrl(a))}<div class="t">${esc(a.asset_tag)}</div><div class="s">${esc(a.asset_type)} · ${esc(a.serial_number)}</div></div>`).join("");
+ w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Asset Labels</title><style>
+ body{margin:0;padding:12px;font-family:Arial,sans-serif;display:flex;flex-wrap:wrap;gap:10px}
+ .l{width:42mm;border:1px dashed #999;padding:3mm;text-align:center;page-break-inside:avoid}
+ .t{font:700 11px monospace;margin-top:2mm;word-break:break-all}.s{font:9px monospace;color:#444}
+ @media print{.l{border:1px solid #bbb}}</style></head><body>${items}<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+ w.document.close();
+}
+function showQR(a,isNew){
+ Swal.fire({title:isNew?"Asset Added":"Asset QR",showDenyButton:true,showCancelButton:true,confirmButtonText:"Download PNG",denyButtonText:"Print Label",cancelButtonText:"Close",confirmButtonColor:"#0e7490",denyButtonColor:"#334155",
+ html:`<div style="width:220px;margin:6px auto 14px;border-radius:8px;overflow:hidden;box-shadow:0 0 24px rgba(34,211,238,.25)">${qrSvg(assetUrl(a))}</div>
+  <div class="mono" style="color:var(--accent2);font-weight:700;font-size:1rem">${esc(a.asset_tag)}</div>
+  <div class="mono" style="color:var(--mute);margin-top:4px">${esc(a.asset_type)} · ${esc(a.serial_number)}</div>`
+ }).then(r=>{if(r.isConfirmed)downloadQR(a);else if(r.isDenied)printLabels([a])});
+}
+// Opened from a scanned QR (?tag=...): jump straight to that asset
+function openFromUrl(){
+ const t=new URLSearchParams(location.search).get("tag");if(!t)return;
+ const a=assets.find(x=>String(x.asset_tag).toLowerCase()===t.toLowerCase());
+ if(a){$("#q").val(a.asset_tag);go("assets","","");toastr.info("Opened from QR: "+a.asset_tag)}
+ else toastr.warning("No asset found for tag "+t);
 }
 
 /* ----- Modal ----- */
@@ -431,7 +471,7 @@ $(function(){
  const tick=()=>$("#clock").text(new Date().toLocaleString("en-PH",{weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"}));
  tick();setInterval(tick,30000);
 
- if(SUPABASE_URL&&SUPABASE_KEY){db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});$("#dot").addClass("on");$("#connTxt").text("SUPABASE LIVE");$("#sDb").text("SUPABASE:LIVE");$("#connSub").text("Live data from your database.")}
+ if(SUPABASE_URL&&SUPABASE_KEY){db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);$("#dot").addClass("on");$("#connTxt").text("SUPABASE LIVE");$("#sDb").text("SUPABASE:LIVE");$("#connSub").text("Live data from your database.")}
  else{assets=[...demo];toastr.info("Demo mode – add Supabase keys in the CONFIG block")}
 
  $(".nav[data-v]").on("click",function(){go($(this).data("v"),"","")});
@@ -447,6 +487,8 @@ $(function(){
  $("#fType,#fStatus").on("change",render);
  $("#btnClear").on("click",()=>{$("#q").val("");$("#fType,#fStatus").val("");render()});
  $("#btnAdd").on("click",()=>form());
+ $(document).on("click",".qr",function(){showQR(assets.find(a=>a.id==$(this).data("id")))});
+ $("#btnLabels").on("click",()=>printLabels(filtered()));
  $(document).on("click",".edit",function(){form(assets.find(a=>a.id==$(this).data("id")))});
  $(document).on("click",".del",function(){const a=assets.find(x=>x.id==$(this).data("id"));
   Swal.fire({title:"Delete this asset?",text:a.asset_tag,icon:"warning",showCancelButton:true,confirmButtonColor:"#be123c",confirmButtonText:"Delete"}).then(r=>{if(r.isConfirmed)remove(a.id)})});
@@ -455,17 +497,13 @@ $(function(){
   const cols=["asset_tag","asset_type","serial_number","date_added","status","assigned_to","location","remarks"];
   const csv=[cols.join(",")].concat(filtered().map(a=>cols.map(c=>`"${String(a[c]??"").replace(/"/g,'""')}"`).join(","))).join("\n");
   const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));l.download=`assets-${today()}.csv`;l.click();toastr.success("CSV exported")});
-
- /* ----- Auth guard: no valid login token -> back to the login page ----- */
+ /* ----- Auth guard: send visitors without a session back to the login page ----- */
  if(db){
-  if(!token())kick();
-  else db.rpc("check_session",{p_token:token()}).then(({data})=>{
-   if(!data||!data.ok)kick();
-   else $("#connSub").text(`Signed in as ${data.fullname} · ${data.job_title}`);
-  });
+  db.auth.getSession().then(({data})=>{if(!data.session)location.replace("../index.html?next="+encodeURIComponent(location.pathname+location.search))});
+  db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.replace("../index.html")});
  }
- $("#btnLogout").on("click",async()=>{if(db)await db.rpc("logout_user",{p_token:token()});kick()});
- load();
+ $("#btnLogout").on("click",async()=>{if(db)await db.auth.signOut();location.replace("../index.html")});
+ load().then(openFromUrl);
 });
 </script>
 </body>
