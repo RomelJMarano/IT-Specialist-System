@@ -103,7 +103,7 @@ document.querySelector('[aria-label="Chart type"]').addEventListener("change",()
 sync();
 })();
 
-/* Card details, 30-per-page asset list, form header */
+/* Card details, 10-per-page asset list, form header */
 (()=>{
 const css=document.createElement("style");
 css.textContent=`
@@ -135,8 +135,8 @@ Swal.fire=(o,...rest)=>{
  return fire(o,...rest);
 };
 
-/* newest first, 30 per page */
-const SIZE=30;let page=1,key="";
+/* newest first, 10 per page */
+const SIZE=10;let page=1,key="";
 const unsorted=filtered;
 filtered=()=>unsorted().sort((a,b)=>(b.date_added||"").localeCompare(a.date_added||"")||(b.id>a.id?1:-1));
 const pager=document.createElement("nav");pager.className="pager";pager.setAttribute("aria-label","Pages");
