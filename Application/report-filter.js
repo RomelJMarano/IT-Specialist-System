@@ -70,7 +70,7 @@ filtered=()=>baseFiltered().filter(match);
 render=function(){
  const all=assets;let shown=0;
  assets=all.filter(match);
- try{shown=assets.length;base()}finally{assets=all}
+ try{shown=assets.length;base();window.kpiSplit?.()}finally{assets=all}
  byId("navCount").textContent=all.length;
  byId("bellN").textContent=all.filter(a=>a.status==="Under Repair"||a.status==="Defective").length||"";
  q("loc").innerHTML=opts([...new Set([...all.map(a=>a.location),st.loc].filter(Boolean))].sort(),"All locations");
@@ -157,4 +157,78 @@ render=function(){
  pager.innerHTML=total?btn(page-1,"Previous",page===1)+nums+btn(page+1,"Next",page===pages):"";
 };
 pager.onclick=e=>{const b=e.target.closest("[data-p]");if(b){page=+b.dataset.p;render()}};
+})();
+
+/* Cards split by asset type, and Excel export with QR codes */
+(()=>{
+const css=document.createElement("style");
+css.textContent=`
+.kpis{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.kpis .split{grid-column:1/-1;grid-row:4;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;position:relative;z-index:1}
+.split button{display:grid;justify-items:start;gap:2px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.split button:hover{border-color:var(--c)}
+.split span{display:flex;gap:6px;align-items:center}.split svg{color:var(--c)}
+.split b{font-size:1.15rem;line-height:1.2}.split small{color:var(--mute);font-size:.7rem}`;
+document.head.append(css);
+
+const sets={0:()=>true,1:a=>a.status==="Spare",3:a=>a.status==="Under Repair"||a.status==="Defective"};
+const kpis=document.getElementById("kpis");
+window.kpiSplit=()=>{
+ for(const [i,f] of Object.entries(sets)){
+  const row=document.createElement("div");row.className="split";
+  row.innerHTML=TYPES.map(t=>`<button type="button" data-kt="${t}" data-ki="${i}"><span>${ico(t)}<b>${assets.filter(a=>a.asset_type===t&&f(a)).length}</b></span><small>${t}s</small></button>`).join("");
+  kpis.children[i]?.append(row);
+ }
+};
+kpis.addEventListener("click",e=>{
+ const b=e.target.closest("[data-kt]");if(!b)return;
+ e.stopPropagation();
+ const {kt,ki}=b.dataset;
+ const attention=assets.some(a=>a.asset_type===kt&&a.status==="Under Repair")?"Under Repair":"Defective";
+ go("assets",kt,ki==="1"?"Spare":ki==="3"?attention:"");
+});
+
+const need=()=>window.ExcelJS?Promise.resolve():new Promise((ok,fail)=>{
+ const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+ s.onload=ok;s.onerror=()=>{s.remove();fail()};document.head.append(s);
+});
+function qrPng(a){
+ const q=qrMatrix(assetUrl(a)),n=q.getModuleCount(),k=6,m=4,c=document.createElement("canvas");
+ c.width=c.height=(n+m*2)*k;
+ const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#000";
+ for(let r=0;r<n;r++)for(let x=0;x<n;x++)if(q.isDark(r,x))g.fillRect((x+m)*k,(r+m)*k,k,k);
+ return c.toDataURL("image/png");
+}
+const style=ws=>{const h=ws.getRow(1);h.font={bold:true,color:{argb:"FFFFFFFF"}};h.eachCell(c=>c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0D857E"}})};
+async function excel(list){
+ try{
+  await need();
+  const wb=new ExcelJS.Workbook();
+  const sum=wb.addWorksheet("Summary");
+  const count=(t,s)=>list.filter(a=>(!t||a.asset_type===t)&&(!s||a.status===s)).length;
+  sum.addRows([["Asset Type",...STATUSES,"Total"],...TYPES.map(t=>[t,...STATUSES.map(s=>count(t,s)),count(t)]),["Total",...STATUSES.map(s=>count("",s)),list.length]]);
+  sum.columns.forEach(c=>c.width=16);style(sum);
+  const ws=wb.addWorksheet("Assets",{views:[{state:"frozen",ySplit:1}]});
+  const cols=[["asset_tag","Asset Tag",22],["asset_type","Type",12],["serial_number","Serial No.",20],["date_added","Date Added",14],["status","Status",14],["assigned_to","Assigned To",18],["location","Location",18],["remarks","Remarks",24]];
+  ws.columns=[{header:"QR Code",width:15},...cols.map(([key,header,width])=>({key,header,width}))];
+  list.forEach((a,i)=>{
+   const row=ws.addRow(a);row.height=72;row.alignment={vertical:"middle"};
+   if(a.qr_code)ws.addImage(wb.addImage({base64:qrPng(a),extension:"png"}),{tl:{col:.1,row:i+1.04},ext:{width:88,height:88}});
+   else row.getCell(1).value="No QR";
+  });
+  style(ws);
+  const l=document.createElement("a");
+  l.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  l.download=`asset-report-${today()}.xlsx`;l.click();
+  toastr.success("Excel exported");
+ }catch(e){console.error(e);toastr.error("Could not create the Excel file")}
+}
+document.addEventListener("click",e=>{
+ if(!e.target.closest?.('[data-dl="xlsx"]'))return;
+ e.stopPropagation();
+ excel(view==="assets"?filtered():[...assets]);
+},true);
+/* the top "Export data" button now gives the Excel file */
+const x=document.querySelector('[data-dl="xlsx"]'),top_btn=document.querySelector('.hello [data-go="btnCsv"]');
+if(x&&top_btn){x.id="btnXlsx";top_btn.dataset.go="btnXlsx"}
 })();
