@@ -19,23 +19,59 @@ if(typeof P!=="undefined")Object.assign(P,{
  pie:'<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 6"/>',
  chart:'<path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/>'
 });
-/* layout: report beside status chart, stock beside recent entries */
-const rows=document.querySelectorAll("#v-dash>.two");
-if(rows.length===2){
- const [a,b]=rows,[status,types]=a.children,[report,recent]=b.children;
- a.replaceChildren(report,status);b.replaceChildren(types,recent);
- a.classList.add("main");b.removeAttribute("style");
+/* dashboard layout from the reference design */
+if(document.getElementById("v-dash")){
+ const el=h=>{const t=document.createElement("template");t.innerHTML=h.trim();return t.content.firstChild};
+ const svg=d=>`<svg class="i" viewBox="0 0 24 24">${d}</svg>`,id=i=>document.getElementById(i);
+ const dash=id("v-dash"),kpis=id("kpis"),side=document.querySelector("aside"),bar=document.querySelector(".top");
+ const head=el(`<div class="hello"><div><h1>Welcome back, <b id="who">IT team</b></h1><p>Here’s what’s happening with your IT assets today.</p></div><div class="acts"><button class="btn" data-go="btnCsv">${svg('<path d="M12 3v12m-4-4l4 4 4-4M4 21h16"/>')}Export data</button><button class="btn ink" data-go="btnAdd">${svg('<path d="M12 5v14M5 12h14"/>')}New asset</button></div></div>`);
+ document.querySelector("main").prepend(head);
+ head.onclick=e=>{const b=e.target.closest("[data-go]");if(b)id(b.dataset.go).click()};
+ const row=el(`<div class="grid two main"><div class="card"><div class="ch"><div><h2>Assets Added</h2><p class="hint">new records in the last 7 months</p></div><select id="areaType" aria-label="Asset type"><option value="">All types</option><option>System</option><option>Headset</option><option>Monitor</option></select></div><div id="area"></div></div><div class="card"><h2>Asset Distribution</h2><p class="hint">units by type</p><div id="dist"></div></div></div>`);
+ const [a,b]=dash.querySelectorAll(":scope>.two"),[status,types]=a.children,[report,recent]=b.children;
+ a.replaceChildren(recent,types);b.replaceChildren(report,status);a.className="grid two";b.className="grid two main";b.removeAttribute("style");kpis.after(row);
+ const toggle=el(`<button class="ib" aria-label="Show or hide sidebar">${svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>')}</button>`);
+ toggle.onclick=()=>document.body.classList.toggle("mini");bar.prepend(toggle);
+ const bell=el(`<button class="ib bell" aria-label="Units needing attention">${svg('<path d="M6 9a6 6 0 0112 0c0 7 2 8 2 8H4s2-1 2-8M10 21h4"/>')}<i id="bellN"></i></button>`);
+ bell.onclick=()=>go("assets","","Under Repair");bar.querySelector(".search").after(bell);
+ const mode=el(`<div class="mode">Mode<button aria-label="Switch light or dark theme">${svg(SUN)}</button></div>`);
+ mode.lastChild.onclick=()=>document.querySelector(".theme-btn").click();
+ side.append(id("btnLogout"),mode,el(`<div class="user"><span id="av">IT</span><div><b id="uname">IT team</b><small id="ujob">IT Department</small></div></div>`));
+ const months=n=>[...Array(n)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n+1+i);return{k:d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),l:d.toLocaleString("en",{month:"short"})}});
+ const per=(n,f)=>months(n).map(m=>assets.filter(x=>(x.date_added||"").startsWith(m.k)&&f(x)).length);
+ function area(){
+  const t=id("areaType").value,v=per(7,x=>!t||x.asset_type===t),m=months(7),max=Math.ceil(Math.max(4,...v)/4)*4;
+  const x=i=>50+i*105,y=n=>220-n/max*200;
+  let d=`M${x(0)} ${y(v[0])}`;for(let i=1;i<7;i++){const c=x(i)-52;d+=`C${c} ${y(v[i-1])} ${c} ${y(v[i])} ${x(i)} ${y(v[i])}`}
+  id("area").innerHTML=`<svg viewBox="0 0 700 250" role="img" aria-label="Assets added per month"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14a89f" stop-opacity=".45"/><stop offset="1" stop-color="#14a89f" stop-opacity="0"/></linearGradient></defs>${[0,1,2,3,4].map(i=>`<path class="gl" d="M50 ${y(max*i/4)}H680"/><text x="28" y="${y(max*i/4)+4}">${max*i/4}</text>`).join("")}<path d="${d}V220H50Z" fill="url(#ag)"/><path d="${d}" fill="none" stroke="#14a89f" stroke-width="3"/>${m.map((o,i)=>`<circle cx="${x(i)}" cy="${y(v[i])}" r="4" fill="#14a89f"><title>${o.l}: ${v[i]}</title></circle><text x="${x(i)}" y="244">${o.l}</text>`).join("")}</svg>`;
+ }
+ id("areaType").onchange=area;
+ id("dist").onclick=e=>{const c=e.target.closest("[data-t]");if(c)go("assets",c.dataset.t,"")};
+ let asked=false;
+ function extras(){
+  area();
+  const n=TYPES.map(t=>cnt(t,"")),most=Math.max(1,...n);
+  id("dist").innerHTML=TYPES.map((t,i)=>`<button data-t="${t}" class="${n[i]===most?"hi":""}"><b>${n[i]}</b><i style="height:${n[i]/most*180}px"></i>${t}s</button>`).join("");
+  [[0,()=>true],[1,x=>x.status==="Spare"],[3,x=>x.status==="Under Repair"||x.status==="Defective"]].forEach(([k,f])=>{const v=per(5,f),max=Math.max(1,...v);kpis.children[k]?.append(el(`<div class="spark${k===3?" bad":""}" title="Added per month">${v.map(q=>`<i style="height:${8+q/max*40}px"></i>`).join("")}</div>`))});
+  const first=kpis.querySelector(".meta");if(first)first.textContent="↑ "+per(1,()=>true)[0]+" added this month";
+  id("bellN").textContent=cnt("","Under Repair")+cnt("","Defective")||"";
+  if(db&&!asked){asked=true;rpc("check_session").then(({data})=>{const u=data?.user||data;if(!u?.fullname)return;
+   id("who").textContent=id("uname").textContent=u.fullname;
+   id("av").textContent=u.fullname.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase();
+   if(u.job_title)id("ujob").textContent=u.job_title})}
+ }
+ const previous=render;render=function(){previous();extras()};
 }
 /* use the UI font inside the downloadable and on-screen report chart */
 const font=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"font");
-Object.defineProperty(CanvasRenderingContext2D.prototype,"font",{configurable:true,get:font.get,set(v){font.set.call(this,v.replace("monospace",'"Plus Jakarta Sans",sans-serif'))}});
-const TXT={sign_in:"Sign in",create_account:"Create account",back_to_sign_in:"Back to sign in",add_asset:"Add asset","export.csv":"Export CSV",print_report:"Print report",print_labels:"Print labels",reset:"Reset",dashboard:"Dashboard",all_assets:"All assets",systems:"Systems",headsets:"Headsets",monitors:"Monitors",logout:"Log out","assets --list":"All assets",excel:"Excel",csv:"CSV",graph_image:"Chart image","authenticating…":"Signing in…","processing…":"Processing…","redirecting…":"Redirecting…","IT_ASSET//HUB":"IT Asset Hub"};
+Object.defineProperty(CanvasRenderingContext2D.prototype,"font",{configurable:true,get:font.get,set(v){font.set.call(this,v.replace("monospace",'"Albert Sans",sans-serif'))}});
+const TXT={sign_in:"Sign in",create_account:"Create account",back_to_sign_in:"Back to sign in",add_asset:"Add asset","export.csv":"Export CSV",print_report:"Print report",print_labels:"Print labels",reset:"Reset",dashboard:"Home",all_assets:"All assets",systems:"Systems",headsets:"Headsets",monitors:"Monitors",logout:"Log out","assets --list":"All assets",excel:"Excel",csv:"CSV",graph_image:"Chart image","authenticating…":"Signing in…","processing…":"Processing…","redirecting…":"Redirecting…","IT_ASSET//HUB":"IT Asset Hub"};
 function relabel(){
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
  while(n=w.nextNode()){const t=n.nodeValue.trim();if(Object.hasOwn(TXT,t)&&!n.parentElement.closest("script,td,option,input"))n.nodeValue=n.nodeValue.replace(t,TXT[t])}
 }
 document.addEventListener("DOMContentLoaded",()=>{
- if(typeof COLORS!=="undefined")Object.assign(COLORS,{"Spare":"#12a672","In Use":"#2f5bea","Under Repair":"#e8930c","Defective":"#e0455a","Retired":"#8290a6"});
+ if(typeof COLORS!=="undefined")Object.assign(COLORS,{"Spare":"#4cc774","In Use":"#14a89f","Under Repair":"#e8930c","Defective":"#e0455a","Retired":"#8290a6"});
  const q=document.getElementById("q");if(q)q.placeholder="Search tag, serial or station";
  const b=document.createElement("button");b.type="button";b.className="theme-btn";b.setAttribute("aria-label","Switch light or dark theme");
  const icon=()=>b.innerHTML=`<svg class="i" viewBox="0 0 24 24">${root.dataset.theme==="dark"?SUN:MOON}</svg>`;
@@ -48,7 +84,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  let before;
  addEventListener("beforeprint",()=>{before=root.dataset.theme;set("light")});
  addEventListener("afterprint",()=>set(before));
- document.fonts.load('600 14px "Plus Jakarta Sans"').then(redraw,()=>{});
+ document.fonts.load('600 14px "Albert Sans"').then(redraw,()=>{});
  relabel();new MutationObserver(relabel).observe(document.body,{childList:true,subtree:true});
 });
 })();
