@@ -161,3 +161,22 @@ aside .brand{padding:0 22px 6px}.nav-label{padding-left:24px;color:var(--mute)}
 .rec,.rec:last-child{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
 body.mini aside{display:none}
 @media(max-width:860px){aside{padding:8px;border-right:0}aside .brand{padding:0}.nav{padding:6px 10px}.nav.on{box-shadow:none}.mode,.user{display:none}#btnLogout{margin-top:0!important}}
+
+/* loading animations */
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0d1218;--card:#121821;--soft:#1a222d;--line:#242e3b;--track:#222c39}}
+body:has(>.stage)::after{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;background:var(--bg) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'><circle cx='25' cy='25' r='20' fill='none' stroke='%2314a89f' stroke-width='5' stroke-linecap='round' stroke-dasharray='80 126'><animateTransform attributeName='transform' type='rotate' from='0 25 25' to='360 25 25' dur='.8s' repeatCount='indefinite'/></circle></svg>") center/64px no-repeat;animation:out .35s .7s forwards}
+@keyframes out{to{opacity:0;visibility:hidden}}
+.loader{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.loader.on{opacity:1;visibility:visible}
+.orb{position:relative;display:grid;place-items:center;width:84px;height:84px;font-size:2rem;color:var(--accent)}
+.orb::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--track);border-top-color:var(--accent);animation:rot .8s linear infinite}
+.orb svg{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.82);opacity:.6}}
+.lbar{width:190px;height:4px;border-radius:4px;background:var(--track);overflow:hidden}
+.lbar i{display:block;width:40%;height:100%;border-radius:4px;background:var(--accent);animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+.sk{display:block;margin-bottom:12px;border-radius:10px;background:linear-gradient(100deg,var(--track) 35%,color-mix(in srgb,var(--track) 35%,var(--card)) 50%,var(--track) 65%) 100% 0/250% 100%;animation:shine 1.3s linear infinite}
+@keyframes shine{to{background-position:-66.667% 0}}
+body:has(>aside):not(.ready) main>:not(#skel){visibility:hidden;animation:reveal 0s 12s forwards}
+@keyframes reveal{to{visibility:visible}}
+body.loading main>:not(#skel){display:none}body:not(.loading) #skel{display:none}
+@media(prefers-reduced-motion:reduce){.sk,.orb svg,.lbar i{animation:none}}
