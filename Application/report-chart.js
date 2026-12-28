@@ -76,5 +76,5 @@
   });
 
   const previous=render;
-  render=function(){previous();draw(screen,"#0a111e","#d8e4f7","#1f3250")};
+  render=function(){previous();const c=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();draw(screen,c("--card"),c("--ink"),c("--line"))};
 })();
