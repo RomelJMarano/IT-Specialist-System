@@ -106,7 +106,7 @@ if(document.querySelector(".stage")){
  hero.innerHTML=`<div class="in"><p class="live"><i></i>IT asset inventory · FusionCX Legazpi</p>
  <h2>${signup?"Join the team that keeps every unit on record.":"Every system, headset and monitor, accounted for."}</h2>
  <p class="lead">${signup?"Getting access takes three steps.":"Track each unit from IT storage to the production floor, all in one place."}</p>
- <div class="scene" aria-hidden="true"><div class="tagcard"><div class="qrbox"><svg viewBox="0 0 21 21"><path fill="#0b1024" fill-rule="evenodd" d="${m}"/></svg><i class="beam"></i></div><div><small>Sample label</small><b>FCX-HS-0101</b><span>Headset · IT Storage</span><em>Spare</em></div></div>
+ <div class="scene" aria-hidden="true"><div class="tagcard"><div class="qrbox"><svg viewBox="0 0 21 21"><path fill="#0b1024" fill-rule="evenodd" d="${m}"/></svg><i class="beam"></i></div><div><small>Sample label</small><b>PHLGP01PC20350</b><span>Headset · IT Storage</span><em>Spare</em></div></div>
  <div class="devs">${dev("Systems",'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/>')}${dev("Headsets",'<path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>')}${dev("Monitors",'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>')}</div></div>
  <ul class="feats">${items.map(([i,t,d])=>`<li><span>${i}</span><div><b>${t}</b><small>${d}</small></div></li>`).join("")}</ul>
  <p class="clock"></p></div>`;
