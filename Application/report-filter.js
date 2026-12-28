@@ -102,3 +102,59 @@ document.addEventListener("click",e=>{
 document.querySelector('[aria-label="Chart type"]').addEventListener("change",()=>render());
 sync();
 })();
+
+/* Card details, 30-per-page asset list, form header */
+(()=>{
+const css=document.createElement("style");
+css.textContent=`
+.kpis .kpi{position:relative;overflow:hidden;grid-template-columns:1fr auto auto;padding:18px 20px;border-color:color-mix(in srgb,var(--c) 30%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--c) 12%,var(--card)),var(--card) 65%)}
+.kpis .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.kpis .kpi::after{content:"";position:absolute;right:-34px;top:-34px;width:84px;height:84px;border-radius:50%;border:18px solid color-mix(in srgb,var(--c) 10%,transparent);pointer-events:none}
+.kpis .kpi .lab{align-self:center}
+.kpis .kpi .ic{display:grid;place-items:center;grid-area:1/3;width:42px;height:42px;border-radius:12px;color:#fff;background:var(--c);box-shadow:0 8px 16px -8px var(--c)}
+.kpis .kpi .num{grid-area:2/1/3/3;font-size:2.3rem}.kpis .kpi .meta{grid-area:3/1/4/3}
+.kpis .spark{display:flex;grid-area:2/3/4/4;justify-self:end}
+.kpis .spark i{width:7px;background:color-mix(in srgb,var(--c) 30%,transparent)}.kpis .spark i:last-child{background:var(--c)}
+.pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;margin-top:10px}
+.pager .btn{min-width:36px;padding:6px 11px}
+.swal2-popup:has(.sw){padding:0 0 22px!important;overflow:hidden}
+.swal2-popup:has(.sw) .swal2-title{width:100%;padding:0!important;margin:0}
+.swal2-popup:has(.sw) .swal2-html-container{margin:0;padding:6px 24px}
+.mh{display:flex;gap:14px;align-items:center;padding:22px 24px;text-align:left;border-top:4px solid var(--accent);border-bottom:1px solid var(--line);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--card)),var(--card) 70%)}
+.mh>span{display:grid;place-items:center;flex:none;width:46px;height:46px;border-radius:13px;background:var(--accent);color:#fff;font-size:1.35rem}
+.mh b{display:block;font-size:1.15rem;font-weight:800;line-height:1.3}.mh small{display:block;margin-top:3px;font-size:.8rem;font-weight:500;color:var(--mute)}`;
+document.head.append(css);
+
+/* header for the add / edit form only */
+const fire=Swal.fire.bind(Swal);
+Swal.fire=(o,...rest)=>{
+ if(o?.html?.includes?.('class="sw"')){
+  const edit=o.title.startsWith("Edit");
+  o={...o,title:`<div class="mh"><span>${ico(edit?"edit":"plus")}</span><div><b>${edit?"Edit asset":"Add new asset"}</b><small>${edit?"Update this unit’s details":"Register a unit and get its QR label"}</small></div></div>`};
+ }
+ return fire(o,...rest);
+};
+
+/* newest first, 30 per page */
+const SIZE=30;let page=1,key="";
+const unsorted=filtered;
+filtered=()=>unsorted().sort((a,b)=>(b.date_added||"").localeCompare(a.date_added||"")||(b.id>a.id?1:-1));
+const pager=document.createElement("nav");pager.className="pager";pager.setAttribute("aria-label","Pages");
+document.getElementById("count").after(pager);
+const previous=render;
+render=function(){
+ previous();
+ const total=filtered().length,pages=Math.max(1,Math.ceil(total/SIZE));
+ const now=[$("#fType").val(),$("#fStatus").val(),$("#q").val(),total].join("|");
+ if(now!==key){key=now;page=1}
+ page=Math.min(page,pages);
+ const from=(page-1)*SIZE,to=Math.min(from+SIZE,total);
+ if(total)document.querySelectorAll("#rows tr").forEach((tr,i)=>tr.hidden=i<from||i>=to);
+ $("#count").text(total?`Showing ${from+1}–${to} of ${total} assets, newest first`:"Showing 0 assets");
+ const btn=(n,label,off,on)=>`<button type="button" class="btn${on?" p":""}" data-p="${n}"${off?" disabled":""}${on?' aria-current="page"':""}>${label}</button>`;
+ let last=0;
+ const nums=[...Array(pages)].map((_,i)=>i+1).filter(n=>n===1||n===pages||Math.abs(n-page)<2).map(n=>{const gap=n-last>1?"<span>…</span>":"";last=n;return gap+btn(n,n,false,n===page)}).join("");
+ pager.innerHTML=total?btn(page-1,"Previous",page===1)+nums+btn(page+1,"Next",page===pages):"";
+};
+pager.onclick=e=>{const b=e.target.closest("[data-p]");if(b){page=+b.dataset.p;render()}};
+})();
