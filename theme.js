@@ -65,6 +65,33 @@ if(document.getElementById("v-dash")){
 /* use the UI font inside the downloadable and on-screen report chart */
 const font=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"font");
 Object.defineProperty(CanvasRenderingContext2D.prototype,"font",{configurable:true,get:font.get,set(v){font.set.call(this,v.replace("monospace",'"Albert Sans",sans-serif'))}});
+/* skeleton while the dashboard data loads */
+if(document.getElementById("v-dash")){
+ const s=(h,w="100%")=>`<i class="sk" style="height:${h}px;width:${w}"></i>`,card=c=>`<div class="card">${c}</div>`;
+ const sk=document.createElement("div");sk.id="skel";sk.setAttribute("aria-label","Loading dashboard");
+ sk.innerHTML=`<div class="hello"><div style="width:min(360px,100%)">${s(34)}${s(16,"80%")}</div><div style="width:260px">${s(42)}</div></div>
+ <div class="grid kpis">${card(s(46,"65%")+s(38,"30%")+s(12,"55%")).repeat(3)}</div>
+ <div class="grid two main">${card(s(22,"35%")+s(230))}${card(s(22,"55%")+s(230))}</div>
+ <div class="grid two">${card(s(22,"40%")+s(56).repeat(4)).repeat(2)}</div>`;
+ document.querySelector("main").prepend(sk);document.body.classList.add("loading");
+ const start=performance.now();
+ const done=()=>setTimeout(()=>{document.body.classList.remove("loading");document.body.classList.add("ready")},Math.max(0,600-(performance.now()-start)));
+ const realLoad=load;load=async function(){try{await realLoad()}finally{done()}};
+ setTimeout(done,12000);
+}
+/* full-screen loader for sign in and sign up: follows the button's loading state */
+const go_btn=document.getElementById("btn");
+if(go_btn&&document.querySelector(".stage")){
+ const ov=document.createElement("div");ov.className="loader";ov.setAttribute("role","status");
+ ov.innerHTML=`<div class="orb">${LOGO}</div><b></b><div class="lbar"><i></i></div>`;
+ document.body.append(ov);
+ const signup=!!document.getElementById("signForm");
+ new MutationObserver(()=>{
+  const redirect=/redirect/i.test(go_btn.textContent);
+  ov.querySelector("b").textContent=redirect?"Opening your dashboard…":signup?"Creating your account…":"Signing you in…";
+  ov.classList.toggle("on",go_btn.classList.contains("load"));
+ }).observe(go_btn,{attributes:true,childList:true,characterData:true,subtree:true});
+}
 const TXT={sign_in:"Sign in",create_account:"Create account",back_to_sign_in:"Back to sign in",add_asset:"Add asset","export.csv":"Export CSV",print_report:"Print report",print_labels:"Print labels",reset:"Reset",dashboard:"Home",all_assets:"All assets",systems:"Systems",headsets:"Headsets",monitors:"Monitors",logout:"Log out","assets --list":"All assets",excel:"Excel",csv:"CSV",graph_image:"Chart image","authenticating…":"Signing in…","processing…":"Processing…","redirecting…":"Redirecting…","IT_ASSET//HUB":"IT Asset Hub"};
 function relabel(){
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
