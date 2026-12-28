@@ -92,6 +92,28 @@ if(go_btn&&document.querySelector(".stage")){
   ov.classList.toggle("on",go_btn.classList.contains("load"));
  }).observe(go_btn,{attributes:true,childList:true,characterData:true,subtree:true});
 }
+/* left panel on sign in and sign up */
+if(document.querySelector(".stage")){
+ const signup=!!document.getElementById("signForm"),svg=d=>`<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+ let m="";for(let y=0;y<21;y++)for(let x=0;x<21;x++){const corner=(x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12);if(!corner&&(x*7+y*13+x*y*3)%5<2)m+=`M${x} ${y}h1v1h-1z`}
+ [[0,0],[14,0],[0,14]].forEach(([x,y])=>m+=`M${x} ${y}h7v7h-7zM${x+1} ${y+1}h5v5h-5zM${x+2} ${y+2}h3v3h-3z`);
+ const dev=(n,d)=>`<div class="dev">${svg(d)}${n}</div>`;
+ const items=signup?[["1","Create your account","Full name, username, job title and password"],["2","Wait for approval","An admin activates your account"],["3","Sign in","Manage assets from the dashboard"]]
+ :[[svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3M20 20h-3"/>'),"A QR label for every asset","Scan it to see status and location"],
+  [svg('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),"Status at a glance","Spare, in use, under repair, defective or retired"],
+  [svg('<path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/>'),"Reports ready to share","Export to Excel, CSV or a chart image"]];
+ const hero=document.createElement("section");hero.className="hero";hero.setAttribute("aria-label","About IT Asset Hub");
+ hero.innerHTML=`<div class="in"><p class="live"><i></i>IT asset inventory · FusionCX Legazpi</p>
+ <h2>${signup?"Join the team that keeps every unit on record.":"Every system, headset and monitor, accounted for."}</h2>
+ <p class="lead">${signup?"Getting access takes three steps.":"Track each unit from IT storage to the production floor, all in one place."}</p>
+ <div class="scene" aria-hidden="true"><div class="tagcard"><div class="qrbox"><svg viewBox="0 0 21 21"><path fill="#0b1024" fill-rule="evenodd" d="${m}"/></svg><i class="beam"></i></div><div><small>Sample label</small><b>FCX-HS-0101</b><span>Headset · IT Storage</span><em>Spare</em></div></div>
+ <div class="devs">${dev("Systems",'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/>')}${dev("Headsets",'<path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>')}${dev("Monitors",'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>')}</div></div>
+ <ul class="feats">${items.map(([i,t,d])=>`<li><span>${i}</span><div><b>${t}</b><small>${d}</small></div></li>`).join("")}</ul>
+ <p class="clock"></p></div>`;
+ document.body.prepend(hero);
+ const clock=hero.querySelector(".clock"),tick=()=>clock.textContent=new Date().toLocaleString("en-PH",{weekday:"long",month:"long",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"});
+ tick();setInterval(tick,1000);
+}
 const TXT={sign_in:"Sign in",create_account:"Create account",back_to_sign_in:"Back to sign in",add_asset:"Add asset","export.csv":"Export CSV",print_report:"Print report",print_labels:"Print labels",reset:"Reset",dashboard:"Home",all_assets:"All assets",systems:"Systems",headsets:"Headsets",monitors:"Monitors",logout:"Log out","assets --list":"All assets",excel:"Excel",csv:"CSV",graph_image:"Chart image","authenticating…":"Signing in…","processing…":"Processing…","redirecting…":"Redirecting…","IT_ASSET//HUB":"IT Asset Hub"};
 function relabel(){
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
