@@ -264,3 +264,64 @@ document.addEventListener("click",e=>{
 const x=document.querySelector('[data-dl="xlsx"]'),top_btn=document.querySelector('.hello [data-go="btnCsv"]');
 if(x&&top_btn){x.id="btnXlsx";top_btn.dataset.go="btnXlsx"}
 })();
+
+/* Slimmer dashboard, compact graphs, matching skeleton */
+(()=>{
+const css=document.createElement("style");
+css.textContent=`
+main{padding:4px 20px 20px}.grid{gap:12px;margin-bottom:12px}
+.hello{margin:4px 0 12px}.hello h1{font-size:1.45rem}.hello p{font-size:.85rem}
+.fbar{margin-bottom:12px}.card{padding:14px}.card h2{font-size:.9rem}
+.kpis .kpi{padding:12px 16px}.kpis .kpi .ic{width:32px;height:32px;border-radius:9px;font-size:1rem}
+.kpis .kpi .num{font-size:1.7rem;margin:0}.kpis .split{margin-top:8px}.split button{padding:4px 8px;gap:0}.split b{font-size:.95rem}
+.kpis .spark{transform:scale(.65);transform-origin:bottom right}
+#dist{min-height:130px}#dist i{width:22px}
+.donut-wrap{min-height:0;gap:10px;margin-top:8px}.donut{width:146px;height:146px}.mid b{font-size:1.7rem}.lg-i{padding:3px 6px}
+.donut-wrap>div[style*="width: 184px"]{width:146px!important;height:146px!important}.donut-wrap svg[width="184"]{width:146px;height:146px}
+.donut-wrap [style*="height:170px"]{height:100px!important}
+#v-dash th,#v-dash td{padding:6px 10px}.rec,.rec:last-child,.trow{padding:6px 0}
+#v-dash canvas{display:none!important}
+.mini-bars{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0 8px;text-align:center}
+.mb{display:flex;gap:4px;justify-content:center;align-items:flex-end;height:80px;border-bottom:1px solid var(--line)}
+.mb i{position:relative;width:14px;border-radius:4px 4px 0 0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.mb b{position:absolute;bottom:100%;left:0;right:0;font:600 .68rem var(--font)}.mini-bars small{color:var(--mute)}
+.mini-key{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 0 10px;font-size:.72rem;color:var(--mute)}
+.mini-key i{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%}
+#skel .sk{max-width:100%;margin-bottom:8px}
+.sk-r{display:flex;flex-wrap:wrap;gap:8px}.sk-h{justify-content:space-between;margin:4px 0 6px}
+.sk-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sk-bars{display:flex;justify-content:space-around;align-items:flex-end;height:140px}`;
+document.head.append(css);
+
+const byId=i=>document.getElementById(i),box=byId("area");
+const mini=document.createElement("div");
+document.querySelector("#v-dash canvas")?.before(mini);
+let vals=[],labels=[],seen=0;
+function line(){
+ const W=box.clientWidth;if(!W)return;seen=W;
+ const max=Math.max(4,...vals),x=i=>30+i*(W-46)/6,y=v=>118-v/max*100,pts=vals.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+ box.innerHTML=`<svg viewBox="0 0 ${W} 150" role="img" aria-label="Assets added per month">${[0,max/2,max].map(v=>`<path class="gl" d="M30 ${y(v)}H${W-16}"/><text x="14" y="${y(v)+4}">${Math.round(v)}</text>`).join("")}<polygon points="30,118 ${pts} ${W-16},118" fill="#14a89f26"/><polyline points="${pts}" fill="none" stroke="#14a89f" stroke-width="2.5"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#14a89f"><title>${labels[i]}: ${v}</title></circle><text x="${x(i)}" y="142">${labels[i]}</text>`).join("")}</svg>`;
+}
+new ResizeObserver(()=>{if(box.clientWidth!==seen)line()}).observe(box);
+
+const split=window.kpiSplit;
+window.kpiSplit=()=>{
+ split?.();
+ const d=new Date(),ms=[...Array(7)].map((_,i)=>new Date(d.getFullYear(),d.getMonth()-6+i,1));
+ labels=ms.map(m=>m.toLocaleString("en",{month:"short"}));
+ vals=ms.map(m=>{const k=m.getFullYear()+"-"+String(m.getMonth()+1).padStart(2,"0");return assets.filter(a=>(a.date_added||"").startsWith(k)).length});
+ line();
+ byId("dist").querySelectorAll("i").forEach(i=>i.style.height=parseFloat(i.style.height)*.55+"px");
+ const max=Math.max(1,...TYPES.flatMap(t=>STATUSES.map(s=>cnt(t,s))));
+ mini.innerHTML=`<div class="mini-bars">${TYPES.map(t=>`<div><div class="mb">${STATUSES.map(s=>{const n=cnt(t,s);return `<i title="${s}: ${n}" style="height:${n/max*100}%;background:${COLORS[s]}"><b>${n||""}</b></i>`}).join("")}</div><small>${t}s</small></div>`).join("")}</div><p class="mini-key">${STATUSES.map(s=>`<span><i style="background:${COLORS[s]}"></i>${s}</span>`).join("")}</p>`;
+};
+
+const s=(h,w="100%",more="")=>`<i class="sk" style="height:${h}px;width:${w};${more}"></i>`,card=c=>`<div class="card">${c}</div>`;
+const sk=byId("skel");
+if(sk)sk.innerHTML=`<div class="sk-r sk-h"><div>${s(24,"280px")}${s(12,"220px")}</div><div class="sk-r">${s(36,"120px").repeat(2)}</div></div>
+<div class="sk-r">${s(30,"130px").repeat(5)}</div>
+<div class="grid kpis">${card(s(14,"45%")+s(28,"20%")+s(10,"55%")+`<div class="sk-3">${s(46).repeat(3)}</div>`).repeat(3)}</div>
+<div class="grid two main">${card(s(16,"30%")+s(150))}${card(s(16,"55%")+`<div class="sk-bars">${s(55,"22px")}${s(99,"22px")}${s(75,"22px")}</div>`)}</div>
+<div class="grid two">${card(s(16,"35%")+s(30).repeat(5))}${card(s(16,"35%")+s(44).repeat(3))}</div>
+<div class="grid two main">${card(s(16,"25%")+s(110)+s(130))}${card(s(16,"50%")+s(146,"146px","border-radius:50%;margin:16px auto"))}</div>`;
+})();
