@@ -125,14 +125,46 @@ css.textContent=`
 .mh b{display:block;font-size:1.15rem;font-weight:800;line-height:1.3}.mh small{display:block;margin-top:3px;font-size:.8rem;font-weight:500;color:var(--mute)}`;
 document.head.append(css);
 
-/* header for the add / edit form only */
+/* add, edit and QR popups */
+const head=(icon,title,sub)=>`<div class="mh"><span>${ico(icon)}</span><div><b>${title}</b><small>${sub}</small></div></div>`;
+const look=document.createElement("style");
+look.textContent=`
+.mh em{margin-left:auto;padding:3px 10px;border-radius:99px;border:1px solid var(--line2);background:var(--card);font:600 .72rem var(--mono)}
+.swal2-popup:has(.mh) .swal2-confirm{background:var(--accent)!important}
+.swal2-popup:has(.mh) .swal2-cancel,.qrm .swal2-deny{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line2)}
+.swal2-popup.qrm{width:400px!important;padding:0 0 20px!important;overflow:hidden;border-radius:12px!important}
+.qrm .swal2-title{width:100%;padding:0!important;margin:0}
+.qrm .swal2-html-container{margin:0;padding:18px 22px 0}
+.qrm .swal2-actions{width:100%;gap:8px;padding:0 22px;margin-top:16px}
+.qrm .swal2-actions button{display:inline-flex!important;gap:7px;align-items:center;justify-content:center;margin:0;padding:10px 12px;border-radius:9px;font:600 .82rem var(--font)!important}
+.qrm .swal2-confirm,.qrm .swal2-deny{flex:1}
+.tk{display:grid;justify-items:center;gap:8px;padding:18px 18px 8px;border:1px dashed var(--line2);border-radius:14px;background:var(--soft)}
+.tkqr{width:190px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 12px 24px -16px #000a}
+.tk>b{font:600 1.1rem var(--mono);color:var(--ink);word-break:break-all}
+.tk dl{width:100%;margin:6px 0 0;font-size:.82rem;text-align:left}.tk dl div{padding:8px 0}`;
+document.head.append(look);
+
 const fire=Swal.fire.bind(Swal);
 Swal.fire=(o,...rest)=>{
  if(o?.html?.includes?.('class="sw"')){
   const edit=o.title.startsWith("Edit");
-  o={...o,title:`<div class="mh"><span>${ico(edit?"edit":"plus")}</span><div><b>${edit?"Edit asset":"Add new asset"}</b><small>${edit?"Update this unit’s details":"Register a unit and get its QR label"}</small></div></div>`};
+  o={...o,
+   title:head(edit?"edit":"plus",edit?"Edit asset":"Add new asset",edit?"Update this unit’s details":"Register a unit and get its QR label"),
+   confirmButtonText:edit?"Save changes":"Save asset",
+   didOpen:p=>{if(!edit)return;const tag=document.createElement("em");tag.textContent=p.querySelector("#f_tag").value;p.querySelector(".mh").append(tag)}
+  };
  }
  return fire(o,...rest);
+};
+
+showQR=function(a,isNew){
+ const row=(k,v)=>`<div><dt>${k}</dt><dd>${esc(v)||"—"}</dd></div>`;
+ Swal.fire({
+  title:head(isNew?"Spare":"qr",isNew?"Asset added":"Asset QR label",isNew?"Print its label and attach it to the unit":"Scan to see this unit’s details"),
+  html:`<div class="tk"><div class="tkqr">${qrSvg(assetUrl(a))}</div><b>${esc(a.asset_tag)}</b><span class="badge" style="--c:${COLORS[a.status]||"#8290a6"}">${esc(a.status)}</span><dl>${row("Type",a.asset_type)}${row("Serial No.",a.serial_number)}${row("Location",a.location)}</dl></div>`,
+  customClass:{popup:"qrm"},showDenyButton:true,showCancelButton:true,
+  confirmButtonText:ico("download")+" Download PNG",denyButtonText:ico("print")+" Print label",cancelButtonText:"Close"
+ }).then(r=>{if(r.isConfirmed)downloadQR(a);else if(r.isDenied)printLabels([a])});
 };
 
 /* newest first, 10 per page */
