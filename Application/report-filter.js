@@ -203,21 +203,38 @@ css.textContent=`
 .split b{font-size:1.15rem;line-height:1.2}.split small{color:var(--mute);font-size:.7rem}`;
 document.head.append(css);
 
-const sets={0:()=>true,1:a=>a.status==="Spare",3:a=>a.status==="Under Repair"||a.status==="Defective"};
 const kpis=document.getElementById("kpis");
+const tcss=document.createElement("style");
+tcss.textContent=`
+.tcard{position:relative;overflow:hidden;cursor:pointer;border-color:color-mix(in srgb,var(--c) 30%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--c) 13%,var(--card)),var(--card) 65%)}
+.tcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.tcard::after{content:"";position:absolute;right:-34px;top:-34px;width:84px;height:84px;border-radius:50%;border:18px solid color-mix(in srgb,var(--c) 10%,transparent);pointer-events:none}
+.th{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.th>span{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--c);color:#fff;font-size:1.2rem}
+.th b{display:block;font-size:1.05rem;line-height:1.2}.th small{color:var(--mute);font-size:.75rem}
+.subs{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.subs button{min-width:0;padding:8px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.subs button:hover,.tcard:hover{border-color:var(--c)}
+.subs small{display:block;color:var(--mute);font-size:.72rem}
+.subs b{font-size:1.5rem;line-height:1.25}.subs .ok{color:#2f9e4a}.subs .bad{color:#e0455a}`;
+document.head.append(tcss);
+
+/* one card per asset type: total, spare, attention */
+const tint={System:"#14a89f",Headset:"#6366f1",Monitor:"#0ea5e9"};
 window.kpiSplit=()=>{
- for(const [i,f] of Object.entries(sets)){
-  const row=document.createElement("div");row.className="split";
-  row.innerHTML=TYPES.map(t=>`<button type="button" data-kt="${t}" data-ki="${i}"><span>${ico(t)}<b>${assets.filter(a=>a.asset_type===t&&f(a)).length}</b></span><small>${t}s</small></button>`).join("");
-  kpis.children[i]?.append(row);
- }
+ const d=new Date(),month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+ const sub=(status,label,n,cls)=>`<button type="button" data-s="${status}"><small>${label}</small><b class="${n?cls:""}">${n}</b></button>`;
+ kpis.innerHTML=TYPES.map(t=>{
+  const list=assets.filter(a=>a.asset_type===t);
+  const added=list.filter(a=>(a.date_added||"").startsWith(month)).length;
+  return `<div class="card tcard" data-type="${t}" style="--c:${tint[t]}"><div class="th"><span>${ico(t)}</span><div><b>${t}s</b><small>${added} added this month</small></div></div><div class="subs">${sub("","Total",list.length,"")}${sub("Spare","Spare",cnt(t,"Spare"),"ok")}${sub("att","Attention",cnt(t,"Under Repair")+cnt(t,"Defective"),"bad")}</div></div>`;
+ }).join("");
 };
 kpis.addEventListener("click",e=>{
- const b=e.target.closest("[data-kt]");if(!b)return;
- e.stopPropagation();
- const {kt,ki}=b.dataset;
- const attention=assets.some(a=>a.asset_type===kt&&a.status==="Under Repair")?"Under Repair":"Defective";
- go("assets",kt,ki==="1"?"Spare":ki==="3"?attention:"");
+ const card=e.target.closest("[data-type]");if(!card)return;
+ const t=card.dataset.type,s=e.target.closest("[data-s]")?.dataset.s||"";
+ const att=assets.some(a=>a.asset_type===t&&a.status==="Under Repair")?"Under Repair":"Defective";
+ go("assets",t,s==="att"?att:s);
 });
 
 const need=()=>window.ExcelJS?Promise.resolve():new Promise((ok,fail)=>{
@@ -322,7 +339,7 @@ const s=(h,w="100%",more="")=>`<i class="sk" style="height:${h}px;width:${w};${m
 const sk=byId("skel");
 if(sk)sk.innerHTML=`<div class="sk-r sk-h"><div>${s(24,"280px")}${s(12,"220px")}</div><div class="sk-r">${s(36,"120px").repeat(2)}</div></div>
 <div class="sk-r">${s(30,"130px").repeat(5)}</div>
-<div class="grid kpis">${card(s(14,"45%")+s(28,"20%")+s(10,"55%")+`<div class="sk-3">${s(46).repeat(3)}</div>`).repeat(3)}</div>
+<div class="grid kpis">${card(`<div class="sk-r">${s(38,"38px")}<div>${s(14,"90px")}${s(10,"120px")}</div></div><div class="sk-3">${s(58).repeat(3)}</div>`).repeat(3)}</div>
 <div class="grid two main">${card(s(16,"30%")+s(150))}${card(s(16,"55%")+`<div class="sk-bars">${s(55,"22px")}${s(99,"22px")}${s(75,"22px")}</div>`)}</div>
 <div class="grid two">${card(s(16,"35%")+s(30).repeat(5))}${card(s(16,"35%")+s(44).repeat(3))}</div>
 <div class="grid two main">${card(s(16,"25%")+s(110)+s(130))}${card(s(16,"50%")+s(146,"146px","border-radius:50%;margin:16px auto"))}</div>`;
