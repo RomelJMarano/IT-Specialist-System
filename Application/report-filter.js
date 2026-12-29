@@ -299,8 +299,10 @@ document.querySelector("#v-dash canvas")?.before(mini);
 let vals=[],labels=[],seen=0;
 function line(){
  const W=box.clientWidth;if(!W)return;seen=W;
- const max=Math.max(4,...vals),x=i=>30+i*(W-46)/6,y=v=>118-v/max*100,pts=vals.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
- box.innerHTML=`<svg viewBox="0 0 ${W} 150" role="img" aria-label="Assets added per month">${[0,max/2,max].map(v=>`<path class="gl" d="M30 ${y(v)}H${W-16}"/><text x="14" y="${y(v)+4}">${Math.round(v)}</text>`).join("")}<polygon points="30,118 ${pts} ${W-16},118" fill="#14a89f26"/><polyline points="${pts}" fill="none" stroke="#14a89f" stroke-width="2.5"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#14a89f"><title>${labels[i]}: ${v}</title></circle><text x="${x(i)}" y="142">${labels[i]}</text>`).join("")}</svg>`;
+ const max=Math.max(4,...vals),x=i=>30+i*(W-46)/6,y=v=>118-v/max*100;
+ let path=`M${x(0)} ${y(vals[0])}`;
+ for(let i=1;i<vals.length;i++){const c=x(i)-(W-46)/12;path+=`C${c} ${y(vals[i-1])} ${c} ${y(vals[i])} ${x(i)} ${y(vals[i])}`}
+ box.innerHTML=`<svg viewBox="0 0 ${W} 150" role="img" aria-label="Assets added per month">${[0,max/2,max].map(v=>`<path class="gl" d="M30 ${y(v)}H${W-16}"/><text x="14" y="${y(v)+4}">${Math.round(v)}</text>`).join("")}<path d="${path}V118H30Z" fill="#14a89f26"/><path d="${path}" fill="none" stroke="#14a89f" stroke-width="3" stroke-linecap="round"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="#14a89f"><title>${labels[i]}: ${v}</title></circle><text x="${x(i)}" y="142">${labels[i]}</text>`).join("")}</svg>`;
 }
 new ResizeObserver(()=>{if(box.clientWidth!==seen)line()}).observe(box);
 
