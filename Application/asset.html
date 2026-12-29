@@ -4,20 +4,46 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Asset Info · IT_ASSET//HUB</title>
- <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314a89f'/><g fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 6l9 5v10l-9 5-9-5V11z'/><path d='M11 13.5l5 2.5 5-2.5M16 16v5'/></g></svg>">
-<link rel="stylesheet" href="../theme.css">
+<title>Asset Info · IT Asset Hub</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2314a89f'/><g fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 6l9 5v10l-9 5-9-5V11z'/><path d='M11 13.5l5 2.5 5-2.5M16 16v5'/></g></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;800&family=IBM+Plex+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f5;--card:#fff;--soft:#f5f7f9;--line:#e6e9ef;--ink:#0b1024;--mute:#64708a}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0d1218;--card:#141b25;--soft:#1b2431;--line:#263140;--ink:#e9eef5;--mute:#94a1b5}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.5 "Albert Sans",system-ui,sans-serif}
+main{width:min(420px,100%);background:var(--card);border-radius:22px;overflow:hidden;box-shadow:0 24px 50px -28px #0006}
+svg{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px 52px;background:linear-gradient(135deg,#07343a,#14a89f);color:#fff}
+header b{display:block;font-weight:800}header small{opacity:.8}
+button{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:11px;background:#ffffff26;color:#fff;font-size:1rem;cursor:pointer}
+#out{padding:0 20px 20px;text-align:center}
+.tile{display:grid;place-items:center;width:72px;height:72px;margin:-36px auto 10px;border-radius:20px;background:var(--card);color:#14a89f;font-size:2rem;box-shadow:0 10px 24px -12px #0008}
+h1{margin:0 0 8px;font:600 1.35rem "IBM Plex Mono",monospace;word-break:break-all}
+.badge{display:inline-flex;gap:7px;align-items:center;padding:4px 14px;border-radius:99px;font-weight:600;background:color-mix(in srgb,var(--c) 15%,transparent);color:color-mix(in srgb,var(--c) 65%,var(--ink))}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 14px;text-align:left}
+dl div{padding:10px 12px;border-radius:12px;background:var(--soft)}dl div:last-child{grid-column:1/-1}
+dt{font-size:.75rem;color:var(--mute)}dd{margin:2px 0 0;font-weight:600;word-break:break-word}
+a{display:block;padding:12px;border-radius:12px;background:#0d857e;color:#fff;font-weight:600;text-decoration:none}
+.sk{height:44px;margin-top:12px;border-radius:12px;background:var(--soft);animation:p 1s ease-in-out infinite alternate}@keyframes p{to{opacity:.4}}
+.msg{padding:28px 0 8px;color:var(--mute)}
+</style>
 </head>
 <body>
 <main>
-<small>IT_ASSET//HUB · FUSIONCX LEGAZPI</small>
-<div id="out" role="status"><p>Loading asset…</p></div>
+<header><div><b>IT Asset Hub</b><small>FusionCX Legazpi · asset record</small></div><button id="mode" type="button" aria-label="Switch light or dark theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 000-16z" fill="currentColor"/></svg></button></header>
+<div id="out" role="status" aria-label="Loading asset"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL="https://faxsybldxzpjndhqdpcu.supabase.co";
 const SUPABASE_KEY="sb_publishable_vg_PE1Prbw0icPHYzBa8LA_rUPGQm0A";
-const COLORS={"Spare":"#2bff9d","In Use":"#38bdf8","Under Repair":"#ffc43d","Defective":"#ff4d6d","Retired":"#7a89a6"};
+const root=document.documentElement;
+let saved;try{saved=localStorage.getItem("ith_theme")}catch(e){}
+root.dataset.theme=saved||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+document.getElementById("mode").onclick=()=>{const t=root.dataset.theme==="dark"?"light":"dark";root.dataset.theme=t;try{localStorage.setItem("ith_theme",t)}catch(e){}};
+const COLORS={"Spare":"#4cc774","In Use":"#14a89f","Under Repair":"#e8930c","Defective":"#e0455a","Retired":"#8290a6"};
 const ICONS={
  System:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/>',
  Monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -25,21 +51,23 @@ const ICONS={
 };
 const esc=s=>{const d=document.createElement("div");d.textContent=s||"—";return d.innerHTML};
 const show=h=>document.getElementById("out").innerHTML=h;
+const msg=t=>show(`<p class="msg">${t}</p>`);
 (async()=>{
  const code=new URLSearchParams(location.search).get("code");
- if(!code) return show("<p>No asset code in this link.</p>");
+ if(!code) return msg("No asset code in this link.");
  try{
   const db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false}});
   const {data:a,error}=await db.rpc("asset_public",{p_code:code});
   if(error) throw error;
-  if(!a) return show("<p>Asset not found.</p>");
+  if(!a) return msg("Asset not found.");
   const rows=[["Type",a.asset_type],["Serial No.",a.serial_number],["Assigned To",a.assigned_to],["Location",a.location],["Date Added",a.date_added]];
-  show(`<h1><svg viewBox="0 0 24 24">${ICONS[a.asset_type]||""}</svg>${esc(a.asset_tag)}</h1>
-   <span class="badge" style="--c:${COLORS[a.status]||"#7a89a6"}">${esc(a.status)}</span>
-   <dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`);
- }catch(e){console.error(e);show("<p>Could not load the asset. Check your connection and try again.</p>")}
+  show(`<div class="tile"><svg viewBox="0 0 24 24">${ICONS[a.asset_type]||""}</svg></div>
+   <h1>${esc(a.asset_tag)}</h1>
+   <span class="badge" style="--c:${COLORS[a.status]||"#8290a6"}">${esc(a.status)}</span>
+   <dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+   <a href="dashboard.html?tag=${encodeURIComponent(a.asset_tag)}">Open in dashboard (IT staff)</a>`);
+ }catch(e){console.error(e);msg("Could not load the asset. Check your connection and try again.")}
 })();
 </script>
- <script src="../theme.js"></script>
 </body>
 </html>
