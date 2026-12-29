@@ -227,7 +227,7 @@ window.kpiSplit=()=>{
  kpis.innerHTML=TYPES.map(t=>{
   const list=assets.filter(a=>a.asset_type===t);
   const added=list.filter(a=>(a.date_added||"").startsWith(month)).length;
-  return `<div class="card tcard" data-type="${t}" style="--c:${tint[t]}"><div class="th"><span>${ico(t)}</span><div><b>${t}s</b><small>${added} added this month</small></div></div><div class="subs">${sub("","Total",list.length,"")}${sub("Spare","Spare",cnt(t,"Spare"),"ok")}${sub("att","Attention",cnt(t,"Under Repair")+cnt(t,"Defective"),"bad")}</div></div>`;
+  return `<div class="card tcard" data-type="${t}" style="--c:${tint[t]}"><div class="th"><span>${ico(t)}</span><div><b>${t}s</b><small>${added} added this month</small></div><em>${list.length?Math.round(cnt(t,"Spare")/list.length*100):0}% spare</em></div><div class="subs">${sub("","Total",list.length,"")}${sub("Spare","Spare",cnt(t,"Spare"),"ok")}${sub("att","Attention",cnt(t,"Under Repair")+cnt(t,"Defective"),"bad")}</div></div>`;
  }).join("");
 };
 kpis.addEventListener("click",e=>{
@@ -336,11 +336,35 @@ window.kpiSplit=()=>{
 };
 
 const s=(h,w="100%",more="")=>`<i class="sk" style="height:${h}px;width:${w};${more}"></i>`,card=c=>`<div class="card">${c}</div>`;
+const shd=`<div class="sk-r">${s(32,"32px")}<div>${s(14,"130px")}${s(10,"170px")}</div></div>`;
 const sk=byId("skel");
 if(sk)sk.innerHTML=`<div class="sk-r sk-h"><div>${s(24,"280px")}${s(12,"220px")}</div><div class="sk-r">${s(36,"120px").repeat(2)}</div></div>
 <div class="sk-r">${s(30,"130px").repeat(5)}</div>
 <div class="grid kpis">${card(`<div class="sk-r">${s(38,"38px")}<div>${s(14,"90px")}${s(10,"120px")}</div></div><div class="sk-3">${s(58).repeat(3)}</div>`).repeat(3)}</div>
-<div class="grid two main">${card(s(16,"30%")+s(150))}${card(s(16,"55%")+`<div class="sk-bars">${s(55,"22px")}${s(99,"22px")}${s(75,"22px")}</div>`)}</div>
-<div class="grid two">${card(s(16,"35%")+s(30).repeat(5))}${card(s(16,"35%")+s(44).repeat(3))}</div>
-<div class="grid two main">${card(s(16,"25%")+s(110)+s(130))}${card(s(16,"50%")+s(146,"146px","border-radius:50%;margin:16px auto"))}</div>`;
+<div class="grid two main">${card(shd+s(150))}${card(shd+`<div class="sk-bars">${s(55,"22px")}${s(99,"22px")}${s(75,"22px")}</div>`)}</div>
+<div class="grid two">${card(shd+s(30).repeat(5))}${card(shd+s(44).repeat(3))}</div>
+<div class="grid two main">${card(shd+s(110)+s(130))}${card(shd+s(146,"146px","border-radius:50%;margin:16px auto"))}</div>`;
+})();
+
+/* card header details */
+(()=>{
+const css=document.createElement("style");
+css.textContent=`
+.th{padding-bottom:10px;border-bottom:1px dashed color-mix(in srgb,var(--c) 40%,var(--line))}
+.th em{position:relative;z-index:1;margin-left:auto;padding:3px 10px;border-radius:99px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);background:var(--card);font:600 .72rem var(--font);white-space:nowrap}
+.hd{position:relative;display:flex;flex:1 0 auto;gap:10px;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.two>.card>.hd{flex:none}
+.hd::after{content:"";position:absolute;left:0;bottom:-1px;width:34px;height:3px;border-radius:3px;background:var(--accent)}
+.card .hd h2{margin:0;line-height:1.25}.hd .hint{display:block;margin:0;font-size:.74rem}
+.hd-ic{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent2);font-size:1.05rem}
+.card .hd-ic svg{display:block}.ch>div:first-child{flex:1}`;
+document.head.append(css);
+const icons={area:"chart",dist:"layers",recent:"clock",types:"box",matrix:"grid",donut:"pie"};
+for(const [id,icon] of Object.entries(icons)){
+ const card=document.getElementById(id).closest(".card"),title=card.querySelector("h2"),hint=card.querySelector(".hint");
+ title.querySelector("[data-i]")?.remove();
+ const hd=document.createElement("div");hd.className="hd";
+ hd.innerHTML=`<span class="hd-ic">${ico(icon)}</span><div></div>`;
+ title.before(hd);hd.lastChild.append(title,hint);
+}
 })();
